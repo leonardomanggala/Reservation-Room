@@ -1,0 +1,10 @@
+node_modules/
+.next/
+.vercel/
+out/
+coverage/
+.env*
+!.env.example
+*.log
+Thumbs.db
+Desktop.ini
