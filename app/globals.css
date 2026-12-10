@@ -1215,3 +1215,16 @@ body { font-size: 15px; line-height: 1.6; }
   .room-edit-dialog .room-dialog-footer { padding-top: 12px; }
   .room-edit-dialog .room-dialog-footer [data-slot="button"] { width: 100%; }
 }
+
+/* Keep the admin identity understated and place exit controls with page actions. */
+.sidebar-bottom { border-top: 0 !important; padding-top: 0 !important; }
+.sidebar-bottom > .admin-user-copy { grid-column: 2; }
+.admin-header-actions { display: flex; flex: 0 0 auto; align-items: center; justify-content: flex-end; gap: 10px; }
+.admin-header-actions [data-slot="button"] { min-height: 42px; border-radius: 10px; padding-inline: 14px; font-size: 14px; }
+.admin-header-actions [data-slot="button"] svg { width: 15px; height: 15px; }
+@media (max-width: 700px) {
+  .admin-header { flex-wrap: wrap; align-items: center; gap: 12px; }
+  .admin-header > div:first-child { flex: 1 1 240px; min-width: 0; }
+  .admin-header-actions { flex-wrap: wrap; gap: 7px; }
+  .admin-header-actions [data-slot="button"] { min-height: 38px; padding-inline: 10px; font-size: 12px; }
+}
