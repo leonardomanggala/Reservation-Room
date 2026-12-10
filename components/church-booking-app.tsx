@@ -332,11 +332,13 @@ export function ChurchBookingApp() {
         </DialogHeader>
         <form className="room-edit-form" id="room-form" onSubmit={submitRoom}>
           <div className="room-edit-column">
+            <div className="room-edit-section-heading"><span>01</span><div><h3>Informasi ruangan</h3><p>Nama, kapasitas, dan lokasi.</p></div></div>
             <div className="field"><Label htmlFor="room-name">Nama ruangan</Label><Input id="room-name" name="name" required defaultValue={draftRoom?.name} /></div>
             <div className="field"><Label htmlFor="room-capacity">Kapasitas</Label><Input id="room-capacity" name="capacity" type="number" required defaultValue={draftRoom?.capacity} /></div>
             <div className="field"><Label htmlFor="room-location">Lokasi</Label><Input id="room-location" name="location" defaultValue={draftRoom?.location} /></div>
           </div>
           <div className="room-edit-column">
+            <div className="room-edit-section-heading"><span>02</span><div><h3>Foto & fasilitas</h3><p>Tambahkan gambaran ruang untuk pemohon.</p></div></div>
             <div className="field room-image-field"><Label htmlFor="room-image"><Upload /> Foto ruangan</Label><div className="room-image-preview"><Image src={roomImagePreview} alt="Pratinjau foto ruangan" width={480} height={180} unoptimized={roomImagePreview.startsWith("data:")} /></div><Input id="room-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleRoomImageChange} aria-describedby="room-image-help" />{roomImageUpload && <Button type="button" variant="ghost" size="sm" className="room-image-reset" onClick={() => { setRoomImageUpload(null); setRoomImageError(""); }}>Gunakan foto saat ini</Button>}<small id="room-image-help" className="helper-text">JPG, PNG, atau WebP · maks. 8 MB. Foto dioptimalkan otomatis sebelum disimpan.</small>{roomImageError && <p className="inline-error" role="alert">{roomImageError}</p>}</div>
             <div className="field"><Label htmlFor="room-features">Fasilitas, pisahkan dengan koma</Label><Input id="room-features" name="features" defaultValue={draftRoom?.features.join(", ") ?? "AC, Kursi fleksibel"} /></div>
           </div>

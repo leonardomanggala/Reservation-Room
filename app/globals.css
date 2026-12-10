@@ -1175,3 +1175,43 @@ body { font-size: 15px; line-height: 1.6; }
   .reservation-tabs { max-width: 100%; overflow-x: auto; }
   .reservation-tab-trigger { padding-inline: 12px !important; font-size: 13px !important; }
 }
+
+/* Room editor: balanced two-column layout with a compact image workspace. */
+.room-edit-dialog {
+  width: min(900px, calc(100vw - 2rem));
+  max-width: min(900px, calc(100vw - 2rem));
+  padding: clamp(20px, 3vw, 30px);
+  gap: 20px;
+  border-color: #e5eae4;
+  border-radius: 18px;
+  box-shadow: 0 24px 80px rgba(22, 39, 27, .2);
+}
+.room-edit-dialog [data-slot="dialog-title"] { color: #27382d; font-size: 22px; letter-spacing: -.035em; }
+.room-edit-dialog [data-slot="dialog-description"] { max-width: 58ch; color: #718076; line-height: 1.55; }
+.room-edit-dialog #room-form { gap: 26px; padding: 18px 2px 4px 0; margin: 0; }
+.room-edit-column { gap: 16px; }
+.room-edit-section-heading { display: flex; align-items: flex-start; gap: 11px; padding-bottom: 4px; }
+.room-edit-section-heading > span { display: grid; width: 30px; height: 30px; flex: 0 0 auto; place-items: center; border: 1px solid #dce7dd; border-radius: 9px; background: #f2f6f1; color: #41664d; font-size: 11px; font-weight: 700; }
+.room-edit-section-heading h3 { margin: 0; color: #2e3e33; font-size: 14px; font-weight: 650; }
+.room-edit-section-heading p { margin: 3px 0 0; color: #7a877e; font-size: 12px; line-height: 1.45; }
+.room-edit-form .field > label { margin-bottom: 7px; color: #39483e; font-size: 13px; font-weight: 600; }
+.room-edit-form [data-slot="input"] { min-height: 46px; border-color: #dce5dc; border-radius: 10px; background: #fff; font-size: 14px; }
+.room-image-field { display: grid; gap: 9px; padding: 13px; border: 1px solid #e8ede7; border-radius: 13px; background: #f8faf7; }
+.room-image-field > label { margin: 0 !important; }
+.room-image-preview { height: clamp(130px, 20vh, 176px); border-color: #e1e8e0; border-radius: 10px; background: #edf1eb; }
+.room-image-field input[type="file"] { min-height: 42px; border-color: #dce5dc; border-radius: 9px; background: #fff; font-size: 12px; }
+.room-image-field input[type="file"]::file-selector-button { padding: 6px 9px; font-size: 12px; }
+.room-image-field .helper-text { font-size: 11px; line-height: 1.45; }
+.room-edit-form #room-features { min-height: 46px; }
+.room-edit-dialog .room-dialog-footer { padding-top: 15px; border-top: 1px solid #edf0ec; }
+.room-edit-dialog .room-dialog-footer [data-slot="button"] { min-height: 44px; padding-inline: 20px; border-radius: 10px; }
+@media (min-width: 760px) {
+  .room-edit-form { display: grid; grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); align-items: start; gap: 26px; }
+}
+@media (max-width: 700px) {
+  .room-edit-dialog { max-height: calc(100dvh - 1rem); width: calc(100vw - 1rem); max-width: calc(100vw - 1rem); padding: 18px; gap: 14px; }
+  .room-edit-dialog #room-form { gap: 20px; padding-top: 8px; }
+  .room-edit-column { gap: 13px; }
+  .room-edit-dialog .room-dialog-footer { padding-top: 12px; }
+  .room-edit-dialog .room-dialog-footer [data-slot="button"] { width: 100%; }
+}
