@@ -1457,3 +1457,28 @@ body { font-size: 15px; line-height: 1.6; }
   .agenda-item-copy small { font-size: 10px; }
   .calendar-agenda-heading h2 { font-size: 15px; }
 }
+
+/* Compact, color-coded admin dashboard metrics */
+.kpi-grid { gap: 12px; margin-bottom: 18px; }
+.kpi-grid .kpi-card { position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--kpi-border); border-radius: 14px; background: var(--kpi-bg); box-shadow: 0 3px 10px rgba(34,52,38,.035); }
+.kpi-card-1 { --kpi-bg: #f0f6ef; --kpi-border: #dce9dc; --kpi-ink: #3e7048; --kpi-icon-bg: #e1eee0; }
+.kpi-card-2 { --kpi-bg: #eff4fb; --kpi-border: #dce6f2; --kpi-ink: #426b9b; --kpi-icon-bg: #e1ebf7; }
+.kpi-card-3 { --kpi-bg: #fbf6e9; --kpi-border: #eee5cb; --kpi-ink: #9a742e; --kpi-icon-bg: #f4ebd2; }
+.kpi-card-4 { --kpi-bg: #f4f0f8; --kpi-border: #e7dff0; --kpi-ink: #765996; --kpi-icon-bg: #ebe3f2; }
+.kpi-grid .kpi { position: relative; z-index: 1; display: flex; min-height: 94px; align-items: center; gap: 13px; padding: 14px 16px; }
+.kpi-icon { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border-radius: 12px; background: var(--kpi-icon-bg); color: var(--kpi-ink); }
+.kpi-icon svg { width: 19px; height: 19px; }
+.kpi-copy { display: grid; min-width: 0; gap: 1px; }
+.kpi-copy small { overflow: hidden; color: #68766c; font-size: 11px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.kpi-copy b { margin: 0; color: #2d3e32; font-size: 25px; font-weight: 700; line-height: 1.15; letter-spacing: -.04em; }
+.kpi-copy > span { overflow: hidden; color: #77847a; font-size: 10px; line-height: 1.25; text-overflow: ellipsis; white-space: nowrap; }
+.kpi-accent { position: absolute; top: -28px; right: -20px; width: 88px; height: 88px; border: 1px solid color-mix(in srgb,var(--kpi-ink) 12%,transparent); border-radius: 50%; background: color-mix(in srgb,var(--kpi-ink) 5%,transparent); pointer-events: none; }
+.kpi-card:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(34,52,38,.08); }
+@media (max-width: 700px) {
+  .kpi-grid { gap: 8px; }
+  .kpi-grid .kpi { min-height: 82px; gap: 9px; padding: 11px; }
+  .kpi-icon { width: 34px; height: 34px; border-radius: 10px; }
+  .kpi-icon svg { width: 16px; height: 16px; }
+  .kpi-copy small { font-size: 10px; }
+  .kpi-copy b { font-size: 22px; }
+}
