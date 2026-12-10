@@ -389,7 +389,10 @@ body { color: #202923; letter-spacing: -.01em; }
 .admin-room-card [data-slot="card-header"], .admin-room-card [data-slot="card-content"] { padding-inline: 18px; }
 .room-image-field > label { display: flex; align-items: center; gap: 7px; }
 .room-image-field > label svg { width: 15px; height: 15px; color: var(--brand); }
-.room-image-preview { overflow: hidden; height: 150px; border: 1px solid var(--border); border-radius: 11px; background: #f5f7f3; }
+.room-edit-dialog { max-height: calc(100dvh - 2rem); overflow: hidden; grid-template-rows: auto minmax(0, 1fr) auto; }
+.room-edit-dialog #room-form { min-width: 0; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; margin-right: -4px; }
+.room-edit-dialog .room-dialog-footer { margin-top: 0; }
+.room-image-preview { overflow: hidden; height: 120px; border: 1px solid var(--border); border-radius: 11px; background: #f5f7f3; }
 .room-image-preview img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .room-image-field input[type="file"] { height: auto; min-height: 44px; padding: 8px; color: var(--muted-foreground); }
 .room-image-field input[type="file"]::file-selector-button { margin-right: 10px; padding: 7px 11px; border: 1px solid var(--border); border-radius: 7px; background: white; color: var(--foreground); font: inherit; font-weight: 600; cursor: pointer; }
@@ -400,6 +403,12 @@ body { color: #202923; letter-spacing: -.01em; }
 .search-wrap [data-slot="input"] { border-radius: 11px; }
 .admin-calendar, .calendar-box { border-radius: 14px; }
 .toast-message { box-shadow: 0 12px 32px rgba(25,43,31,.16); }
+
+@media (max-height: 760px) {
+  .room-edit-dialog { gap: 12px; }
+  .room-edit-dialog .stack-form { gap: 12px; }
+  .room-image-preview { height: 88px; }
+}
 
 @media (max-width: 900px) {
   .public-content { padding-inline: 22px; }
