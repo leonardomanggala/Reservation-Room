@@ -76,7 +76,6 @@ function PublicHeader({ page, navigate }: { page: Page; navigate: (page: Page) =
         <Button className={`public-nav-link ${page === "rooms" ? "is-active" : ""}`} variant="ghost" size="sm" aria-current={page === "rooms" ? "page" : undefined} onClick={() => navigate("rooms")}>Jelajahi ruangan</Button>
         <span className="nav-spacer" />
         <Button className={`public-nav-link ${page === "track" ? "is-active" : ""}`} variant="ghost" size="sm" aria-current={page === "track" ? "page" : undefined} onClick={() => navigate("track")}>Lacak reservasi</Button>
-        <Button className="public-nav-login" variant="outline" size="sm" onClick={() => navigate("login")}>Masuk staf</Button>
         <Button className="public-nav-book" size="sm" onClick={() => navigate("rooms")}>Pesan ruangan <ArrowRight /></Button>
       </nav>
       <Button className="mobile-room-link" variant="outline" size="sm" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)}><Menu className="size-4" /> Menu</Button>
