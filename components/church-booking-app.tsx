@@ -111,6 +111,8 @@ export function ChurchBookingApp() {
   const [page, setPage] = useState<Page>("home");
   const [rooms, setRooms] = useState<Room[]>(initialRooms);
   const [activeRoomId, setActiveRoomId] = useState(initialRooms[0].id);
+  const [roomSearch, setRoomSearch] = useState("");
+  const [roomCapacityFilter, setRoomCapacityFilter] = useState("Semua");
   const [date, setDate] = useState("2026-12-12");
   const [month, setMonth] = useState(11);
   const [slot, setSlot] = useState("14:00");
@@ -259,7 +261,29 @@ export function ChurchBookingApp() {
     </>;
   }
   function roomsPage() {
-    return <div className="page-wrap"><PageHeading eyebrow="Jelajahi ruangan" title="Pilih ruangan" description="Bandingkan kapasitas, fasilitas, dan lokasi sebelum memilih jadwal." /><div className="room-grid room-catalog">{rooms.map(room => <Card className="catalog-card" key={room.id}><button onClick={() => { setActiveRoomId(room.id); setPage("room"); }}><Image src={roomImage(room)} alt={room.name} width={410} height={190} unoptimized={room.image.startsWith("data:")} /><span className="catalog-copy"><b>{room.name}</b><small>{room.capacity} orang · {room.location}</small><span className="btn-look">Lihat detail <ArrowRight /></span></span></button></Card>)}</div></div>;
+    const capacityOptions = ["Semua", "≤ 30 orang", "31–80 orang", "> 80 orang"];
+    const visibleRooms = rooms.filter(room => {
+      const query = roomSearch.trim().toLocaleLowerCase("id-ID");
+      const matchesSearch = !query || `${room.name} ${room.location} ${room.features.join(" ")}`.toLocaleLowerCase("id-ID").includes(query);
+      const matchesCapacity = roomCapacityFilter === "Semua" || (roomCapacityFilter === "≤ 30 orang" ? room.capacity <= 30 : roomCapacityFilter === "31–80 orang" ? room.capacity > 30 && room.capacity <= 80 : room.capacity > 80);
+      return matchesSearch && matchesCapacity;
+    });
+    return <div className="page-wrap room-explorer">
+      <button className="room-explorer-breadcrumb" onClick={() => navigate("home")}><ArrowLeft /> Beranda <span>/</span> <b>Jelajahi ruangan</b></button>
+      <section className="room-explorer-intro">
+        <div className="room-explorer-copy"><p className="eyebrow">Ruang untuk kebersamaan</p><h1>Temukan ruang yang tepat untuk kegiatan Anda</h1><p>Pilih ruang berdasarkan kapasitas, fasilitas, dan lokasi. Setelah menemukan yang sesuai, lanjutkan untuk melihat jadwal.</p></div>
+        <div className="room-explorer-count"><span className="room-explorer-count-icon"><DoorOpen /></span><div><b>{rooms.length} pilihan ruang</b><small>Siap untuk kegiatan paroki</small></div><span className="room-explorer-count-mark"><Check /></span></div>
+      </section>
+      <section className="room-catalog-section" aria-label="Daftar ruangan">
+        <div className="room-catalog-toolbar"><div className="room-catalog-heading"><h2>Jelajahi semua ruang</h2><p>Gunakan pencarian atau kapasitas untuk mempersempit pilihan.</p></div><label className="room-catalog-search"><Search aria-hidden="true" /><span className="sr-only">Cari nama, lokasi, atau fasilitas ruangan</span><Input value={roomSearch} onChange={event => setRoomSearch(event.target.value)} placeholder="Cari ruang atau fasilitas..." /></label></div>
+        <div className="room-catalog-filters" role="group" aria-label="Filter kapasitas">{capacityOptions.map(option => <Button key={option} type="button" variant={roomCapacityFilter === option ? "default" : "outline"} size="sm" aria-pressed={roomCapacityFilter === option} onClick={() => setRoomCapacityFilter(option)}>{option}</Button>)}</div>
+        <div className="room-catalog-result"><b>{visibleRooms.length} ruangan</b><span>{roomSearch || roomCapacityFilter !== "Semua" ? "sesuai pilihan Anda" : "tersedia untuk dipilih"}</span></div>
+        {visibleRooms.length ? <div className="room-catalog-grid">{visibleRooms.map((room, index) => <button type="button" className="room-catalog-card" key={room.id} onClick={() => { setActiveRoomId(room.id); setPage("room"); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label={`Lihat detail ${room.name}`}>
+          <span className="room-catalog-photo"><Image src={roomImage(room)} alt="" fill sizes="(max-width: 700px) 100vw, (max-width: 1050px) 50vw, 33vw" unoptimized={room.image.startsWith("data:")} /><span className="room-catalog-number">Ruang {String(index + 1).padStart(2, "0")}</span><span className="room-capacity-pill"><Users /> {room.capacity} orang</span></span>
+          <span className="room-catalog-content"><span className="room-catalog-name">{room.name}<ArrowUpRight /></span><span className="room-catalog-location"><MapPin /> {room.location}</span><span className="room-catalog-features">{room.features.filter(feature => !/^\d+\s*orang$/i.test(feature)).slice(0, 3).map(feature => <span key={feature}>{feature}</span>)}</span><span className="room-catalog-cta">Lihat detail ruang <ArrowRight /></span></span>
+        </button>)}</div> : <div className="room-catalog-empty"><span><Search /></span><h3>Ruangan tidak ditemukan</h3><p>Coba kata kunci atau filter kapasitas yang berbeda.</p><Button variant="outline" onClick={() => { setRoomSearch(""); setRoomCapacityFilter("Semua"); }}>Hapus filter</Button></div>}
+      </section>
+    </div>;
   }
   function roomPage() {
     return <div className="page-wrap"><Button variant="link" className="back-link" onClick={() => navigate("rooms")}><ArrowLeft /> Semua ruangan</Button><div className="detail-layout"><Card className="detail-card"><Image className="detail-photo" src={roomImage(activeRoom)} alt={activeRoom.name} width={900} height={360} unoptimized={activeRoom.image.startsWith("data:")} /><p className="eyebrow">Ruang pertemuan</p><h1>{activeRoom.name}</h1><p className="muted"><MapPin /> {activeRoom.location}</p><div className="chip-row">{activeRoom.features.map(feature => <Badge key={feature} variant="secondary">{feature}</Badge>)}</div><Separator /><h3>Fasilitas ruangan</h3><p className="muted">Ruangan nyaman untuk kegiatan komunitas, rapat, dan pertemuan gereja. Mohon datang lebih awal untuk persiapan.</p></Card><Card className="detail-aside"><CardHeader><CardTitle>Ringkasan ruangan</CardTitle><CardDescription>Informasi ruang yang dipilih</CardDescription></CardHeader><CardContent><div className="summary-list"><div><span>Kapasitas</span><b>{activeRoom.capacity} orang</b></div><div><span>Lokasi</span><b>{activeRoom.location}</b></div></div><p className="muted">Periksa tanggal dan ketersediaan sebelum mengirim permintaan.</p><Button className="full-width" onClick={() => setPage("schedule")}>Pilih tanggal & waktu <ArrowRight /></Button></CardContent></Card></div></div>;
