@@ -99,7 +99,7 @@ function PublicFooter({ navigate, settings }: { navigate: (page: Page) => void; 
       <nav className="footer-column" aria-label="Bantuan"><h2>Bantuan</h2><button onClick={() => navigate("track")}>Lacak reservasi</button><button onClick={() => navigate("login")}>Masuk staf</button><a href={`mailto:${settings.email}`}>Hubungi sekretariat</a></nav>
       <address className="footer-address"><h2>Kunjungi sekretariat</h2><p>{settings.address}</p><a href={`tel:${settings.phone.replace(/[^+\d]/g, "")}`}>{settings.phone}</a><span>{settings.hours}</span></address>
     </div>
-    <div className="footer-bottom"><span>© {settings.church}</span><span>Pelayanan reservasi ruang gereja</span></div>
+    <div className="footer-bottom"><span>© {settings.church}</span><span>Diberdayakan oleh Tim Bidang Ruamh Tangga</span></div>
   </footer>;
 }
 function RoomTile({ room, onChoose }: { room: Room; onChoose: () => void }) {
