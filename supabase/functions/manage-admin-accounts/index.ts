@@ -77,7 +77,7 @@ Deno.serve(async (request: Request) => {
       }
       const { data: invited, error: inviteError } = await adminClient.auth.admin.inviteUserByEmail(email, {
         data: { display_name: displayName },
-        redirectTo: "https://reservation-room-eta.vercel.app/",
+        redirectTo: "https://reservation-room-eta.vercel.app/?invite=1",
       });
       if (inviteError || !invited.user) {
         return response({ error: inviteError?.message ?? "Undangan admin gagal dibuat." }, 400, origin);
