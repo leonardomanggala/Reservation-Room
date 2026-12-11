@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
+import type { User } from "@supabase/supabase-js";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight,
   Church, Clock3, Copy, DoorOpen, LayoutDashboard, ListFilter, LogOut, Mail, MapPin, Menu,
@@ -19,6 +20,7 @@ import { Separator } from "@/components/ui/separator";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
+import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 type Room = { id: string; name: string; capacity: number; location: string; image: string; features: string[] };
 type Request = { id: string; tracking: string; email: string; name: string; group: string; room: string; date: string; start: string; end: string; attendees: number; purpose: string; status: "Dalam tinjauan" | "Disetujui" | "Ditolak" | "Dibatalkan"; submitted: string; phone?: string; decisionNote?: string };
@@ -108,6 +110,10 @@ export function ChurchBookingApp() {
   const [trackError, setTrackError] = useState("");
   const [bookingError, setBookingError] = useState("");
   const [admin, setAdmin] = useState(false);
+  const [adminUser, setAdminUser] = useState<User | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState("");
   const [adminSection, setAdminSection] = useState<AdminSection>("Dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [adminFilter, setAdminFilter] = useState("Semua");
@@ -144,10 +150,90 @@ export function ChurchBookingApp() {
       }
     } catch { /* Ignore invalid browser preview data. */ }
   }, []);
+  useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setAuthLoading(false);
+      return;
+    }
+
+    let active = true;
+    void (async () => {
+      const { data: { user }, error } = await supabase.auth.getUser();
+      if (!active) return;
+      if (error || !user) {
+        setAuthLoading(false);
+        return;
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from("profiles")
+        .select("id, role, is_active")
+        .eq("id", user.id)
+        .maybeSingle();
+      if (!active) return;
+
+      if (profileError || profile?.role !== "admin" || profile.is_active !== true) {
+        await supabase.auth.signOut();
+        setLoginError("Akun ini belum memiliki akses administrator.");
+      } else {
+        setAdminUser(user);
+        setAdmin(true);
+      }
+      setAuthLoading(false);
+    })();
+
+    return () => { active = false; };
+  }, []);
   useEffect(() => { if (toast) { const timer = window.setTimeout(() => setToast(""), 2600); return () => window.clearTimeout(timer); } }, [toast]);
 
   function navigate(next: Page) { setAdmin(false); setPage(next); setTrackError(""); setBookingError(""); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function showAdmin(section: AdminSection = "Dashboard") { setAdmin(true); setAdminSection(section); setDialog(null); window.scrollTo({ top: 0 }); }
+  async function handleAdminLogin(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoginError("");
+    setLoginBusy(true);
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setLoginError("Konfigurasi Supabase belum tersedia. Hubungi pengelola situs.");
+      setLoginBusy(false);
+      return;
+    }
+
+    const form = new FormData(event.currentTarget);
+    const email = String(form.get("email") ?? "").trim();
+    const password = String(form.get("password") ?? "");
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data.user) {
+      setLoginError("Email atau kata sandi tidak valid.");
+      setLoginBusy(false);
+      return;
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("id, role, is_active")
+      .eq("id", data.user.id)
+      .maybeSingle();
+    if (profileError || profile?.role !== "admin" || profile.is_active !== true) {
+      await supabase.auth.signOut();
+      setLoginError("Akun ini belum diberi akses administrator.");
+      setLoginBusy(false);
+      return;
+    }
+
+    setAdminUser(data.user);
+    setLoginBusy(false);
+    showAdmin();
+  }
+  async function handleAdminLogout() {
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) await supabase.auth.signOut();
+    setAdminUser(null);
+    setAdmin(false);
+    setAdminSection("Dashboard");
+    setPage("home");
+  }
   function persistRequests(next: Request[]) { setRequests(next); localStorage.setItem("church-requests", JSON.stringify(next)); }
   function addRequest(request: Request) { const next = [request, ...requests]; persistRequests(next); setSelected(request); setPage("submitted"); setAdmin(false); }
   function uniqueCode() { return `LCK-${Array.from({ length: 3 }, () => Math.random().toString(36).slice(2, 6).toUpperCase()).join("-")}`; }
@@ -321,7 +407,7 @@ export function ChurchBookingApp() {
     return <div className="page-wrap status-wrap"><PageHeading title="Status reservasi" description="Ringkasan permintaan ruangan dan status terkininya." /><p className="reference-line">Nomor referensi <b>{selected.id}</b></p><Card className="status-card"><div className={`status-heading ${selected.status === "Disetujui" ? "approved" : selected.status === "Ditolak" ? "rejected" : ""}`}><b>{selected.status === "Disetujui" ? "Permintaan disetujui" : selected.status === "Ditolak" ? "Permintaan belum dapat disetujui" : "Permintaan sedang dalam tinjauan"}</b><span>Dikirim {selected.submitted}</span></div><CardContent className="status-content"><div><h2>{selected.room}</h2><p className="muted"><MapPin /> {room.location}</p><Separator /><div className="summary-list"><div><span>Tanggal</span><b>{formatDate(selected.date)}</b></div><div><span>Waktu</span><b>{selected.start} – {selected.end}</b></div><div><span>Peserta</span><b>{selected.attendees} orang</b></div></div></div><Image src={roomImage(room)} alt={selected.room} width={232} height={150} className="status-photo" unoptimized={room.image.startsWith("data:")} /></CardContent></Card><Card className="next-card"><CardHeader><CardTitle>{selected.status === "Disetujui" ? "Petunjuk kedatangan" : selected.status === "Ditolak" ? "Pilihan selanjutnya" : "Apa selanjutnya?"}</CardTitle></CardHeader><CardContent><p>{selected.status === "Disetujui" ? "Silakan hubungi petugas kantor gereja untuk mengambil kunci dan membuka ruangan sebelum acara dimulai." : selected.status === "Ditolak" ? "Jadwal yang diminta tidak tersedia. Anda dapat memilih waktu lain atau menghubungi kantor gereja." : "Kantor gereja akan meninjau permintaan dalam 1 hari kerja. Ruangan belum dipesan sampai permintaan disetujui."}</p><p className="muted">Untuk memeriksa pembaruan nanti, lacak kembali dengan kode pelacakan dan email pemesan.</p></CardContent></Card><Button variant="outline" onClick={() => setPage("track")}>Lacak reservasi lain</Button></div>;
   }
   function loginPage() {
-    return <div className="page-wrap login-wrap"><PageHeading eyebrow="Portal petugas" title="Masuk staf" description="Kelola permintaan, jadwal ruangan, dan informasi gereja." /><Card><CardHeader><CardTitle>Akses kantor gereja</CardTitle><CardDescription>Masukkan kredensial admin untuk membuka panel administrasi.</CardDescription></CardHeader><CardContent><form className="stack-form" onSubmit={e => { e.preventDefault(); showAdmin(); }}><div className="field"><Label htmlFor="staff-email">Email</Label><Input id="staff-email" type="email"  required /></div><div className="field"><Label htmlFor="staff-password">Kata sandi</Label><Input id="staff-password" type="password"  required /></div><Button type="submit" className="full-width">Masuk ke dashboard</Button></form></CardContent></Card></div>;
+    return <div className="page-wrap login-wrap"><PageHeading eyebrow="Portal petugas" title="Masuk staf" description="Kelola permintaan, jadwal ruangan, dan informasi gereja." /><Card><CardHeader><CardTitle>Akses kantor gereja</CardTitle><CardDescription>Masuk menggunakan akun administrator yang diundang.</CardDescription></CardHeader><CardContent><form className="stack-form" onSubmit={handleAdminLogin}><div className="field"><Label htmlFor="staff-email">Email</Label><Input id="staff-email" name="email" type="email" autoComplete="username" required /></div><div className="field"><Label htmlFor="staff-password">Kata sandi</Label><Input id="staff-password" name="password" type="password" autoComplete="current-password" required /></div>{loginError && <p className="inline-error" role="alert">{loginError}</p>}<Button type="submit" className="full-width" disabled={loginBusy || authLoading}>{loginBusy ? "Memverifikasi..." : authLoading ? "Memeriksa sesi..." : "Masuk ke dashboard"}</Button></form></CardContent></Card></div>;
   }
 
   function dashboardView() {
@@ -410,7 +496,7 @@ export function ChurchBookingApp() {
         <div className="admin-brand-row"><button className="brand-button admin-brand" onClick={() => navigate("home")} aria-label="Kembali ke situs publik"><Brand /></button><Button variant="ghost" size="icon" className="sidebar-collapse-toggle" aria-label={sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"} aria-pressed={sidebarCollapsed} title={sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"} onClick={() => setSidebarCollapsed(value => !value)}>{sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button></div>
         <p className="sidebar-label">Kelola</p>
         <nav aria-label="Navigasi admin">{adminNav.map(({ label, icon: Icon }) => <Button key={label} variant="ghost" size="sm" aria-current={adminSection === label ? "page" : undefined} title={sidebarCollapsed ? label : undefined} className={`admin-link ${adminSection === label ? "active" : ""}`} onClick={() => setAdminSection(label)}><Icon /><span className="admin-link-label">{label}</span></Button>)}</nav>
-        <div className="sidebar-bottom"><span className="admin-avatar" aria-hidden="true">AR</span><span className="admin-user-copy"><b>Admin Gereja</b><small>Administrator</small></span></div>
+        <div className="sidebar-bottom"><span className="admin-avatar" aria-hidden="true">{(adminUser?.email?.[0] ?? "A").toUpperCase()}</span><span className="admin-user-copy"><b>{adminUser?.email ?? "Admin Gereja"}</b><small>Administrator</small></span><Button type="button" variant="ghost" size="icon" aria-label="Keluar dari akun admin" title="Keluar" onClick={handleAdminLogout}><LogOut /></Button></div>
       </aside>
       <main className="admin-main"><header className="admin-header"><div><p className="admin-breadcrumb">Administrasi paroki <span>/</span> {adminSection}</p><h1>{adminSection}</h1><p className="admin-header-description">{({ Dashboard: "Ringkasan reservasi dan ruangan", Kalender: "Jadwal ruangan dan kegiatan", Reservasi: "Cari dan kelola semua reservasi", Ruang: "Kelola ruang dan fasilitas gereja", Pemohon: "Riwayat permintaan dari pemohon", Pengaturan: "Informasi gereja, jam kantor, dan aturan" })[adminSection]}</p></div><div className="admin-header-actions"><Button variant="outline" onClick={() => navigate("home")} aria-label="Keluar dari admin ke situs publik"><LogOut /> Keluar</Button>{adminSection !== "Reservasi" && rooms.length > 0 && <Button onClick={() => setDialog("new-booking")}><Plus /> Buat reservasi</Button>}</div></header><div className="admin-content">{adminContent()}</div></main>
     </div>}
@@ -442,3 +528,4 @@ export function ChurchBookingApp() {
     {toast && <div role="status" className="toast-message">{toast}</div>}
   </div>;
 }
+
