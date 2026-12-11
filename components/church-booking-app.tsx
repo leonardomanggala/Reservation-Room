@@ -23,6 +23,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 type Room = { id: string; name: string; capacity: number; location: string; image: string; features: string[]; eyebrow?: string; headline?: string; summary?: string; description?: string };
+type AdminAccount = { id: string; display_name: string; email: string | null; is_active: boolean; created_at: string };
+type AdminAccountDraft = { id?: string; display_name: string; email: string; is_active: boolean };
 type Request = { id: string; tracking: string; email: string; name: string; group: string; room: string; date: string; start: string; end: string; attendees: number; purpose: string; status: "Dalam tinjauan" | "Disetujui" | "Ditolak" | "Dibatalkan"; submitted: string; phone?: string; decisionNote?: string };
 type Page = "home" | "rooms" | "room" | "schedule" | "details" | "submitted" | "track" | "status" | "login" | "password-recovery" | "rules";
 type AdminSection = "Dashboard" | "Kalender" | "Reservasi" | "Ruang" | "Pemohon" | "Pengaturan";
@@ -127,7 +129,12 @@ export function ChurchBookingApp() {
   const [adminFilter, setAdminFilter] = useState("Semua");
   const [adminSearch, setAdminSearch] = useState("");
   const [calendarMode, setCalendarMode] = useState<"Bulan" | "Hari">("Bulan");
-  const [dialog, setDialog] = useState<"review" | "room" | "new-booking" | "person" | null>(null);
+  const [dialog, setDialog] = useState<"review" | "room" | "new-booking" | "person" | "admin-account" | null>(null);
+  const [adminAccounts, setAdminAccounts] = useState<AdminAccount[]>([]);
+  const [adminAccountsLoading, setAdminAccountsLoading] = useState(false);
+  const [adminAccountsBusy, setAdminAccountsBusy] = useState(false);
+  const [adminAccountsError, setAdminAccountsError] = useState("");
+  const [draftAdminAccount, setDraftAdminAccount] = useState<AdminAccountDraft | null>(null);
   const [draftRoom, setDraftRoom] = useState<Room | null>(null);
   const [roomImageUpload, setRoomImageUpload] = useState<string | null>(null);
   const [roomImageError, setRoomImageError] = useState("");
@@ -167,7 +174,7 @@ export function ChurchBookingApp() {
 
     let active = true;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY" && session?.user) {
+      if ((event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && window.location.hash.includes("type=invite"))) && session?.user) {
         recoveryInProgressRef.current = true;
         setAdminUser(session.user);
         setAdmin(false);
@@ -183,6 +190,8 @@ export function ChurchBookingApp() {
         setAuthLoading(false);
         return;
       }
+
+      if (window.location.hash.includes("type=invite")) recoveryInProgressRef.current = true;
 
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
@@ -208,6 +217,7 @@ export function ChurchBookingApp() {
     return () => { active = false; subscription.unsubscribe(); };
   }, []);
   useEffect(() => { if (toast) { const timer = window.setTimeout(() => setToast(""), 2600); return () => window.clearTimeout(timer); } }, [toast]);
+  useEffect(() => { if (admin && adminSection === "Pengaturan") void loadAdminAccounts(); }, [admin, adminSection]);
 
   function navigate(next: Page) { setAdmin(false); setPage(next); setTrackError(""); setBookingError(""); window.scrollTo({ top: 0, behavior: "smooth" }); }
   function showAdmin(section: AdminSection = "Dashboard") { setAdmin(true); setAdminSection(section); setDialog(null); window.scrollTo({ top: 0 }); }
@@ -299,6 +309,71 @@ export function ChurchBookingApp() {
     setAdmin(false);
     setAdminSection("Dashboard");
     setPage("home");
+  }
+  async function adminAccountAction(action: string, payload: Record<string, unknown> = {}) {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) throw new Error("Konfigurasi Supabase belum tersedia.");
+    const { data, error } = await supabase.functions.invoke("manage-admin-accounts", { body: { action, ...payload } });
+    if (error) throw new Error(data?.error ?? "Permintaan belum dapat diproses. Silakan coba lagi.");
+    if (data?.error) throw new Error(data.error);
+    return data;
+  }
+  async function loadAdminAccounts() {
+    setAdminAccountsLoading(true);
+    setAdminAccountsError("");
+    try {
+      const data = await adminAccountAction("list");
+      setAdminAccounts(data.accounts ?? []);
+    } catch (error) {
+      setAdminAccountsError(error instanceof Error ? error.message : "Daftar akun admin belum dapat dimuat.");
+    } finally {
+      setAdminAccountsLoading(false);
+    }
+  }
+  function openAdminAccount(account?: AdminAccount) {
+    setAdminAccountsError("");
+    setDraftAdminAccount(account
+      ? { id: account.id, display_name: account.display_name, email: account.email ?? "", is_active: account.is_active }
+      : { display_name: "", email: "", is_active: true });
+    setDialog("admin-account");
+  }
+  async function submitAdminAccount(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!draftAdminAccount) return;
+    setAdminAccountsBusy(true);
+    setAdminAccountsError("");
+    try {
+      const action = draftAdminAccount.id ? "update" : "create";
+      await adminAccountAction(action, {
+        ...(draftAdminAccount.id ? { id: draftAdminAccount.id } : {}),
+        display_name: draftAdminAccount.display_name.trim(),
+        email: draftAdminAccount.email.trim().toLowerCase(),
+        is_active: draftAdminAccount.is_active,
+      });
+      setToast(draftAdminAccount.id ? "Akun administrator diperbarui." : "Undangan administrator dikirim ke email.");
+      setDialog(null);
+      setDraftAdminAccount(null);
+      await loadAdminAccounts();
+    } catch (error) {
+      setAdminAccountsError(error instanceof Error ? error.message : "Akun admin belum dapat disimpan.");
+    } finally {
+      setAdminAccountsBusy(false);
+    }
+  }
+  async function deleteAdminAccount(account: AdminAccount) {
+    if (account.id === adminUser?.id) { setAdminAccountsError("Akun yang sedang digunakan tidak dapat dihapus."); return; }
+    if (!window.confirm(`Hapus akun administrator ${account.email ?? account.display_name}? Akun ini tidak dapat dipulihkan.`)) return;
+    setAdminAccountsBusy(true);
+    setAdminAccountsError("");
+    try {
+      await adminAccountAction("delete", { id: account.id });
+      setToast("Akun administrator dihapus.");
+      await loadAdminAccounts();
+    } catch (error) {
+      setAdminAccountsError(error instanceof Error ? error.message : "Akun admin belum dapat dihapus.");
+    } finally {
+      setAdminAccountsBusy(false);
+    }
   }
   function persistRequests(next: Request[]) { setRequests(next); localStorage.setItem("church-requests", JSON.stringify(next)); }
   function addRequest(request: Request) { const next = [request, ...requests]; persistRequests(next); setSelected(request); setPage("submitted"); setAdmin(false); }
@@ -545,7 +620,21 @@ export function ChurchBookingApp() {
     return <Card className="admin-panel"><CardHeader><CardTitle>Daftar pemohon</CardTitle><CardDescription>Riwayat permintaan yang pernah diajukan</CardDescription></CardHeader><CardContent>{requestTable(people.map(person => ({ ...person, purpose: `${requests.filter(request => request.email === person.email).length} permintaan` })), true)}</CardContent></Card>;
   }
   function settingsView() {
-    return <Card className="admin-panel settings-panel"><CardHeader><CardTitle>Informasi gereja</CardTitle><CardDescription>Detail ini ditampilkan pada halaman publik.</CardDescription></CardHeader><CardContent><form className="form-grid" onSubmit={event => { event.preventDefault(); localStorage.setItem("church-settings", JSON.stringify(settings)); setToast("Pengaturan berhasil disimpan."); }}><div className="field"><Label>Nama gereja</Label><Input value={settings.church} onChange={event => setSettings({ ...settings, church: event.target.value })} /></div><div className="field"><Label>Email kantor</Label><Input type="email" value={settings.email} onChange={event => setSettings({ ...settings, email: event.target.value })} /></div><div className="field full"><Label>Alamat</Label><Input value={settings.address} onChange={event => setSettings({ ...settings, address: event.target.value })} /></div><div className="field"><Label>Jam layanan</Label><Input value={settings.hours} onChange={event => setSettings({ ...settings, hours: event.target.value })} /></div><div className="field"><Label>Nomor WhatsApp</Label><Input value={settings.phone} onChange={event => setSettings({ ...settings, phone: event.target.value })} /></div><Separator className="full" /><div className="field"><Label>Minimal hari pengajuan</Label><Input type="number" defaultValue="3" /></div><div className="field"><Label>Jam akhir pemakaian</Label><Input type="time" defaultValue="20:00" /></div><div className="field full"><Label>Catatan untuk pemohon</Label><Textarea defaultValue="Ruangan belum dipesan sampai permintaan disetujui kantor gereja." /></div><div className="full"><Button type="submit">Simpan pengaturan</Button></div></form></CardContent></Card>;
+    return <div className="settings-stack">
+      <Card className="admin-panel settings-panel"><CardHeader><CardTitle>Informasi gereja</CardTitle><CardDescription>Detail ini ditampilkan pada halaman publik.</CardDescription></CardHeader><CardContent><form className="form-grid" onSubmit={event => { event.preventDefault(); localStorage.setItem("church-settings", JSON.stringify(settings)); setToast("Pengaturan berhasil disimpan."); }}><div className="field"><Label>Nama gereja</Label><Input value={settings.church} onChange={event => setSettings({ ...settings, church: event.target.value })} /></div><div className="field"><Label>Email kantor</Label><Input type="email" value={settings.email} onChange={event => setSettings({ ...settings, email: event.target.value })} /></div><div className="field full"><Label>Alamat</Label><Input value={settings.address} onChange={event => setSettings({ ...settings, address: event.target.value })} /></div><div className="field"><Label>Jam layanan</Label><Input value={settings.hours} onChange={event => setSettings({ ...settings, hours: event.target.value })} /></div><div className="field"><Label>Nomor WhatsApp</Label><Input value={settings.phone} onChange={event => setSettings({ ...settings, phone: event.target.value })} /></div><Separator className="full" /><div className="field"><Label>Minimal hari pengajuan</Label><Input type="number" defaultValue="3" /></div><div className="field"><Label>Jam akhir pemakaian</Label><Input type="time" defaultValue="20:00" /></div><div className="field full"><Label>Catatan untuk pemohon</Label><Textarea defaultValue="Ruangan belum dipesan sampai permintaan disetujui kantor gereja." /></div><div className="full"><Button type="submit">Simpan pengaturan</Button></div></form></CardContent></Card>
+      <Card className="admin-panel admin-accounts-panel">
+        <CardHeader className="admin-accounts-header"><div><CardTitle>Akun administrator</CardTitle><CardDescription>Undang admin, perbarui data akun, atau hapus akses yang sudah tidak diperlukan.</CardDescription></div><Button onClick={() => openAdminAccount()}><Plus /> Tambah admin</Button></CardHeader>
+        <CardContent>
+          {adminAccountsError && <p className="form-alert" role="alert">{adminAccountsError}</p>}
+          {adminAccountsLoading ? <p className="empty-cell">Memuat akun administrator...</p> : adminAccounts.length ? <div className="admin-account-list">{adminAccounts.map(account => <div className="admin-account-row" key={account.id}>
+            <div className="admin-account-avatar">{(account.display_name?.[0] ?? account.email?.[0] ?? "A").toUpperCase()}</div>
+            <div className="admin-account-copy"><b>{account.display_name}</b><span>{account.email ?? "Email belum tersedia"}</span></div>
+            <Badge variant={account.is_active ? "default" : "outline"}>{account.is_active ? "Aktif" : "Nonaktif"}</Badge>
+            <div className="admin-account-actions"><Button type="button" variant="outline" size="sm" disabled={adminAccountsBusy} onClick={() => openAdminAccount(account)}>Edit</Button><Button type="button" variant="destructive" size="sm" disabled={adminAccountsBusy || account.id === adminUser?.id} onClick={() => void deleteAdminAccount(account)}>Hapus</Button></div>
+          </div>)}</div> : <p className="empty-cell">Belum ada akun administrator.</p>}
+        </CardContent>
+      </Card>
+    </div>;
   }
   function adminContent() {
     if (adminSection === "Dashboard") return dashboardView(); if (adminSection === "Kalender") return adminCalendar(); if (adminSection === "Reservasi") return reservationView(); if (adminSection === "Ruang") return roomsView(); if (adminSection === "Pemohon") return peopleView(); return settingsView();
@@ -559,11 +648,18 @@ export function ChurchBookingApp() {
         <div className="admin-brand-row"><button className="brand-button admin-brand" onClick={() => navigate("home")} aria-label="Kembali ke situs publik"><Brand /></button><Button variant="ghost" size="icon" className="sidebar-collapse-toggle" aria-label={sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"} aria-pressed={sidebarCollapsed} title={sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"} onClick={() => setSidebarCollapsed(value => !value)}>{sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button></div>
         <p className="sidebar-label">Kelola</p>
         <nav aria-label="Navigasi admin">{adminNav.map(({ label, icon: Icon }) => <Button key={label} variant="ghost" size="sm" aria-current={adminSection === label ? "page" : undefined} title={sidebarCollapsed ? label : undefined} className={`admin-link ${adminSection === label ? "active" : ""}`} onClick={() => setAdminSection(label)}><Icon /><span className="admin-link-label">{label}</span></Button>)}</nav>
-        <div className="sidebar-bottom"><span className="admin-avatar" aria-hidden="true">{(adminUser?.email?.[0] ?? "A").toUpperCase()}</span><span className="admin-user-copy"><b>{adminUser?.email ?? "Admin Gereja"}</b><small>Administrator</small></span><Button type="button" variant="ghost" size="icon" aria-label="Keluar dari akun admin" title="Keluar" onClick={handleAdminLogout}><LogOut /></Button></div>
+        <div className="sidebar-bottom"><span className="admin-avatar" aria-hidden="true">{(adminUser?.email?.[0] ?? "A").toUpperCase()}</span><span className="admin-user-copy"><b>{adminUser?.email ?? "Admin Gereja"}</b><small>Administrator</small></span></div>
       </aside>
       <main className="admin-main"><header className="admin-header"><div><p className="admin-breadcrumb">Administrasi paroki <span>/</span> {adminSection}</p><h1>{adminSection}</h1><p className="admin-header-description">{({ Dashboard: "Ringkasan reservasi dan ruangan", Kalender: "Jadwal ruangan dan kegiatan", Reservasi: "Cari dan kelola semua reservasi", Ruang: "Kelola ruang dan fasilitas gereja", Pemohon: "Riwayat permintaan dari pemohon", Pengaturan: "Informasi gereja, jam kantor, dan aturan" })[adminSection]}</p></div><div className="admin-header-actions"><Button variant="outline" onClick={() => navigate("home")} aria-label="Keluar dari admin ke situs publik"><LogOut /> Keluar</Button>{adminSection !== "Reservasi" && rooms.length > 0 && <Button onClick={() => setDialog("new-booking")}><Plus /> Buat reservasi</Button>}</div></header><div className="admin-content">{adminContent()}</div></main>
     </div>}
 
+    <Dialog open={dialog === "admin-account"} onOpenChange={open => { if (!open) { setDialog(null); setDraftAdminAccount(null); } }}><DialogContent><DialogHeader><DialogTitle>{draftAdminAccount?.id ? "Edit akun administrator" : "Tambah administrator"}</DialogTitle><DialogDescription>{draftAdminAccount?.id ? "Ubah nama, email, atau status akun administrator." : "Administrator baru akan menerima undangan email untuk membuat kata sandi."}</DialogDescription></DialogHeader>{draftAdminAccount && <form className="stack-form" onSubmit={submitAdminAccount}>
+      <div className="field"><Label htmlFor="admin-account-name">Nama</Label><Input id="admin-account-name" autoComplete="name" required minLength={2} maxLength={100} value={draftAdminAccount.display_name} onChange={event => setDraftAdminAccount({ ...draftAdminAccount, display_name: event.target.value })} /></div>
+      <div className="field"><Label htmlFor="admin-account-email">Email</Label><Input id="admin-account-email" type="email" autoComplete="email" required value={draftAdminAccount.email} onChange={event => setDraftAdminAccount({ ...draftAdminAccount, email: event.target.value })} /></div>
+      {draftAdminAccount.id && <label className="admin-account-active"><Checkbox checked={draftAdminAccount.is_active} onCheckedChange={checked => setDraftAdminAccount({ ...draftAdminAccount, is_active: checked === true })} /><span><b>Akun aktif</b><small>Nonaktifkan untuk memblokir akses admin tanpa menghapus akun.</small></span></label>}
+      {adminAccountsError && <p className="inline-error" role="alert">{adminAccountsError}</p>}
+      <DialogFooter><Button type="button" variant="outline" onClick={() => { setDialog(null); setDraftAdminAccount(null); }}>Batal</Button><Button type="submit" disabled={adminAccountsBusy}>{adminAccountsBusy ? "Menyimpan..." : "Simpan"}</Button></DialogFooter>
+    </form>}</DialogContent></Dialog>
     <Dialog open={dialog === "review"} onOpenChange={open => !open && setDialog(null)}><DialogContent className="review-dialog"><DialogHeader><p className="eyebrow">{selected?.id}</p><DialogTitle>{selected?.name} · {selected?.purpose}</DialogTitle><DialogDescription>Detail permintaan reservasi dan keputusan kantor gereja.</DialogDescription></DialogHeader>{selected && <><div className="review-summary"><div><span>Status</span><StatusBadge status={selected.status} /></div><div><span>Ruangan</span><b>{selected.room}</b></div><div><span>Jadwal</span><b>{formatDate(selected.date)} · {selected.start}–{selected.end}</b></div><div><span>Pemohon</span><b>{selected.name} · {selected.email}</b></div><div><span>Peserta</span><b>{selected.attendees} orang</b></div></div><div className="field"><Label htmlFor="decision-note">Catatan keputusan</Label><Textarea id="decision-note" defaultValue={selected.decisionNote} placeholder="Catatan untuk pemohon" /></div></>}<DialogFooter><Button variant="destructive" onClick={() => makeDecision("Ditolak")}>Tolak</Button><Button onClick={() => makeDecision("Disetujui")}>Setujui permintaan</Button></DialogFooter></DialogContent></Dialog>
     <Dialog open={dialog === "room"} onOpenChange={open => { if (!open) { setDialog(null); setRoomImageUpload(null); setRoomImageError(""); } }}>
       <DialogContent className="room-edit-dialog">
