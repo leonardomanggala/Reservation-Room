@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, CalendarDays, Check, ChevronLeft, ChevronRight,
@@ -24,7 +24,7 @@ import { getSupabaseBrowserClient } from "@/lib/supabase";
 
 type Room = { id: string; name: string; capacity: number; location: string; image: string; features: string[] };
 type Request = { id: string; tracking: string; email: string; name: string; group: string; room: string; date: string; start: string; end: string; attendees: number; purpose: string; status: "Dalam tinjauan" | "Disetujui" | "Ditolak" | "Dibatalkan"; submitted: string; phone?: string; decisionNote?: string };
-type Page = "home" | "rooms" | "room" | "schedule" | "details" | "submitted" | "track" | "status" | "login" | "rules";
+type Page = "home" | "rooms" | "room" | "schedule" | "details" | "submitted" | "track" | "status" | "login" | "password-recovery" | "rules";
 type AdminSection = "Dashboard" | "Kalender" | "Reservasi" | "Ruang" | "Pemohon" | "Pengaturan";
 
 const publicSteps = ["Pilih ruangan dan waktu", "Kirim permintaan", "Tunggu persetujuan", "Cek email Anda"];
@@ -114,6 +114,14 @@ export function ChurchBookingApp() {
   const [authLoading, setAuthLoading] = useState(true);
   const [loginBusy, setLoginBusy] = useState(false);
   const [loginError, setLoginError] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
+  const [adminPassword, setAdminPassword] = useState("");
+  const [recoverySent, setRecoverySent] = useState(false);
+  const recoveryInProgressRef = useRef(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
+  const [passwordUpdateError, setPasswordUpdateError] = useState("");
+  const [passwordUpdateBusy, setPasswordUpdateBusy] = useState(false);
   const [adminSection, setAdminSection] = useState<AdminSection>("Dashboard");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [adminFilter, setAdminFilter] = useState("Semua");
@@ -158,6 +166,16 @@ export function ChurchBookingApp() {
     }
 
     let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY" && session?.user) {
+        recoveryInProgressRef.current = true;
+        setAdminUser(session.user);
+        setAdmin(false);
+        setPasswordUpdateError("");
+        setPage("password-recovery");
+        setAuthLoading(false);
+      }
+    });
     void (async () => {
       const { data: { user }, error } = await supabase.auth.getUser();
       if (!active) return;
@@ -178,12 +196,16 @@ export function ChurchBookingApp() {
         setLoginError("Akun ini belum memiliki akses administrator.");
       } else {
         setAdminUser(user);
-        setAdmin(true);
+        if (recoveryInProgressRef.current) {
+          setPage("password-recovery");
+        } else {
+          setAdmin(true);
+        }
       }
       setAuthLoading(false);
     })();
 
-    return () => { active = false; };
+    return () => { active = false; subscription.unsubscribe(); };
   }, []);
   useEffect(() => { if (toast) { const timer = window.setTimeout(() => setToast(""), 2600); return () => window.clearTimeout(timer); } }, [toast]);
 
@@ -200,10 +222,7 @@ export function ChurchBookingApp() {
       return;
     }
 
-    const form = new FormData(event.currentTarget);
-    const email = String(form.get("email") ?? "").trim();
-    const password = String(form.get("password") ?? "");
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email: adminEmail.trim(), password: adminPassword });
     if (error || !data.user) {
       setLoginError("Email atau kata sandi tidak valid.");
       setLoginBusy(false);
@@ -224,6 +243,53 @@ export function ChurchBookingApp() {
 
     setAdminUser(data.user);
     setLoginBusy(false);
+    showAdmin();
+  }
+  async function handlePasswordResetRequest() {
+    setLoginError("");
+    setRecoverySent(false);
+    if (!adminEmail.trim()) {
+      setLoginError("Masukkan email admin terlebih dahulu.");
+      return;
+    }
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setLoginError("Konfigurasi Supabase belum tersedia. Hubungi pengelola situs.");
+      return;
+    }
+    setLoginBusy(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(adminEmail.trim(), { redirectTo: window.location.origin });
+    if (error) setLoginError("Tautan reset belum dapat dikirim. Coba lagi beberapa saat lagi.");
+    else setRecoverySent(true);
+    setLoginBusy(false);
+  }
+  async function handlePasswordUpdate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPasswordUpdateError("");
+    if (newPassword.length < 8) {
+      setPasswordUpdateError("Kata sandi baru harus terdiri dari minimal 8 karakter.");
+      return;
+    }
+    if (newPassword !== confirmNewPassword) {
+      setPasswordUpdateError("Konfirmasi kata sandi belum cocok.");
+      return;
+    }
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      setPasswordUpdateError("Konfigurasi Supabase belum tersedia. Hubungi pengelola situs.");
+      return;
+    }
+    setPasswordUpdateBusy(true);
+    const { data, error } = await supabase.auth.updateUser({ password: newPassword });
+    setPasswordUpdateBusy(false);
+    if (error || !data.user) {
+      setPasswordUpdateError("Kata sandi belum dapat diperbarui. Buka kembali tautan reset terbaru lalu coba lagi.");
+      return;
+    }
+    setAdminUser(data.user);
+    setNewPassword("");
+    setConfirmNewPassword("");
+    recoveryInProgressRef.current = false;
     showAdmin();
   }
   async function handleAdminLogout() {
@@ -407,7 +473,10 @@ export function ChurchBookingApp() {
     return <div className="page-wrap status-wrap"><PageHeading title="Status reservasi" description="Ringkasan permintaan ruangan dan status terkininya." /><p className="reference-line">Nomor referensi <b>{selected.id}</b></p><Card className="status-card"><div className={`status-heading ${selected.status === "Disetujui" ? "approved" : selected.status === "Ditolak" ? "rejected" : ""}`}><b>{selected.status === "Disetujui" ? "Permintaan disetujui" : selected.status === "Ditolak" ? "Permintaan belum dapat disetujui" : "Permintaan sedang dalam tinjauan"}</b><span>Dikirim {selected.submitted}</span></div><CardContent className="status-content"><div><h2>{selected.room}</h2><p className="muted"><MapPin /> {room.location}</p><Separator /><div className="summary-list"><div><span>Tanggal</span><b>{formatDate(selected.date)}</b></div><div><span>Waktu</span><b>{selected.start} – {selected.end}</b></div><div><span>Peserta</span><b>{selected.attendees} orang</b></div></div></div><Image src={roomImage(room)} alt={selected.room} width={232} height={150} className="status-photo" unoptimized={room.image.startsWith("data:")} /></CardContent></Card><Card className="next-card"><CardHeader><CardTitle>{selected.status === "Disetujui" ? "Petunjuk kedatangan" : selected.status === "Ditolak" ? "Pilihan selanjutnya" : "Apa selanjutnya?"}</CardTitle></CardHeader><CardContent><p>{selected.status === "Disetujui" ? "Silakan hubungi petugas kantor gereja untuk mengambil kunci dan membuka ruangan sebelum acara dimulai." : selected.status === "Ditolak" ? "Jadwal yang diminta tidak tersedia. Anda dapat memilih waktu lain atau menghubungi kantor gereja." : "Kantor gereja akan meninjau permintaan dalam 1 hari kerja. Ruangan belum dipesan sampai permintaan disetujui."}</p><p className="muted">Untuk memeriksa pembaruan nanti, lacak kembali dengan kode pelacakan dan email pemesan.</p></CardContent></Card><Button variant="outline" onClick={() => setPage("track")}>Lacak reservasi lain</Button></div>;
   }
   function loginPage() {
-    return <div className="page-wrap login-wrap"><PageHeading eyebrow="Portal petugas" title="Masuk staf" description="Kelola permintaan, jadwal ruangan, dan informasi gereja." /><Card><CardHeader><CardTitle>Akses kantor gereja</CardTitle><CardDescription>Masuk menggunakan akun administrator yang diundang.</CardDescription></CardHeader><CardContent><form className="stack-form" onSubmit={handleAdminLogin}><div className="field"><Label htmlFor="staff-email">Email</Label><Input id="staff-email" name="email" type="email" autoComplete="username" required /></div><div className="field"><Label htmlFor="staff-password">Kata sandi</Label><Input id="staff-password" name="password" type="password" autoComplete="current-password" required /></div>{loginError && <p className="inline-error" role="alert">{loginError}</p>}<Button type="submit" className="full-width" disabled={loginBusy || authLoading}>{loginBusy ? "Memverifikasi..." : authLoading ? "Memeriksa sesi..." : "Masuk ke dashboard"}</Button></form></CardContent></Card></div>;
+    return <div className="page-wrap login-wrap"><PageHeading eyebrow="Portal petugas" title="Masuk staf" description="Kelola permintaan, jadwal ruangan, dan informasi gereja." /><Card><CardHeader><CardTitle>Akses kantor gereja</CardTitle><CardDescription>Masuk menggunakan akun administrator yang diundang.</CardDescription></CardHeader><CardContent><form className="stack-form" onSubmit={handleAdminLogin}><div className="field"><Label htmlFor="staff-email">Email</Label><Input id="staff-email" name="email" type="email" autoComplete="username" value={adminEmail} onChange={event => setAdminEmail(event.target.value)} required /></div><div className="field"><Label htmlFor="staff-password">Kata sandi</Label><Input id="staff-password" name="password" type="password" autoComplete="current-password" value={adminPassword} onChange={event => setAdminPassword(event.target.value)} required /></div>{loginError && <p className="inline-error" role="alert">{loginError}</p>}{recoverySent && <p className="helper-text" role="status">Jika email tersebut terdaftar, tautan untuk membuat kata sandi baru akan dikirim.</p>}<Button type="submit" className="full-width" disabled={loginBusy || authLoading}>{loginBusy ? "Memverifikasi..." : authLoading ? "Memeriksa sesi..." : "Masuk ke dashboard"}</Button><Button type="button" variant="ghost" className="full-width" onClick={handlePasswordResetRequest} disabled={loginBusy || authLoading}>Lupa kata sandi?</Button></form></CardContent></Card></div>;
+  }
+  function passwordRecoveryPage() {
+    return <div className="page-wrap login-wrap"><PageHeading eyebrow="Akses admin" title="Buat kata sandi baru" description="Pilih kata sandi baru untuk akun administrator Anda." /><Card><CardHeader><CardTitle>Perbarui kata sandi</CardTitle><CardDescription>Gunakan minimal 8 karakter. Setelah disimpan, Anda akan masuk ke panel admin.</CardDescription></CardHeader><CardContent><form className="stack-form" onSubmit={handlePasswordUpdate}><div className="field"><Label htmlFor="new-admin-password">Kata sandi baru</Label><Input id="new-admin-password" type="password" autoComplete="new-password" minLength={8} value={newPassword} onChange={event => setNewPassword(event.target.value)} required /></div><div className="field"><Label htmlFor="confirm-admin-password">Ulangi kata sandi baru</Label><Input id="confirm-admin-password" type="password" autoComplete="new-password" minLength={8} value={confirmNewPassword} onChange={event => setConfirmNewPassword(event.target.value)} required /></div>{passwordUpdateError && <p className="inline-error" role="alert">{passwordUpdateError}</p>}<Button type="submit" className="full-width" disabled={passwordUpdateBusy}>{passwordUpdateBusy ? "Menyimpan..." : "Simpan kata sandi baru"}</Button></form></CardContent></Card></div>;
   }
 
   function dashboardView() {
@@ -491,7 +560,7 @@ export function ChurchBookingApp() {
   const selectedRoom = rooms.find(room => room.id === draftRoom?.id) ?? null;
   const roomImagePreview = roomImageUpload ?? (draftRoom ? roomImage(draftRoom) : "/assets/church-entrance.png");
   return <div className="app-root">
-    {!admin ? <><PublicHeader page={page} navigate={navigate} /><main className="public-main">{page === "home" ? homePage() : page === "rooms" ? roomsPage() : page === "room" ? roomPage() : page === "schedule" ? schedulePage() : page === "details" ? detailsPage() : page === "submitted" ? submittedPage() : page === "track" ? trackPage() : page === "status" ? statusPage() : page === "login" ? loginPage() : <div className="page-wrap"><PageHeading title="Tata tertib penggunaan ruangan" description="Panduan singkat untuk membantu kegiatan berjalan dengan baik." /><Card className="rules-card"><ol><li>Ajukan permintaan sekurang-kurangnya 3 hari sebelum kegiatan.</li><li>Ruangan baru dapat digunakan setelah permintaan disetujui oleh kantor gereja.</li><li>Jaga kebersihan, kerapian, dan ketenangan di area gereja.</li><li>Kembalikan meja, kursi, dan peralatan ke kondisi semula setelah digunakan.</li><li>Hubungi petugas kantor untuk akses ruangan dan pengambilan kunci.</li></ol></Card></div>}</main><PublicFooter navigate={navigate} settings={settings} /></> : <div className={`admin-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
+    {!admin ? <><PublicHeader page={page} navigate={navigate} /><main className="public-main">{page === "home" ? homePage() : page === "rooms" ? roomsPage() : page === "room" ? roomPage() : page === "schedule" ? schedulePage() : page === "details" ? detailsPage() : page === "submitted" ? submittedPage() : page === "track" ? trackPage() : page === "status" ? statusPage() : page === "login" ? loginPage() : page === "password-recovery" ? passwordRecoveryPage() : <div className="page-wrap"><PageHeading title="Tata tertib penggunaan ruangan" description="Panduan singkat untuk membantu kegiatan berjalan dengan baik." /><Card className="rules-card"><ol><li>Ajukan permintaan sekurang-kurangnya 3 hari sebelum kegiatan.</li><li>Ruangan baru dapat digunakan setelah permintaan disetujui oleh kantor gereja.</li><li>Jaga kebersihan, kerapian, dan ketenangan di area gereja.</li><li>Kembalikan meja, kursi, dan peralatan ke kondisi semula setelah digunakan.</li><li>Hubungi petugas kantor untuk akses ruangan dan pengambilan kunci.</li></ol></Card></div>}</main><PublicFooter navigate={navigate} settings={settings} /></> : <div className={`admin-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <aside className="admin-sidebar" aria-label="Menu administrasi">
         <div className="admin-brand-row"><button className="brand-button admin-brand" onClick={() => navigate("home")} aria-label="Kembali ke situs publik"><Brand /></button><Button variant="ghost" size="icon" className="sidebar-collapse-toggle" aria-label={sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"} aria-pressed={sidebarCollapsed} title={sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"} onClick={() => setSidebarCollapsed(value => !value)}>{sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button></div>
         <p className="sidebar-label">Kelola</p>
