@@ -25,20 +25,6 @@ type Request = { id: string; tracking: string; email: string; name: string; grou
 type Page = "home" | "rooms" | "room" | "schedule" | "details" | "submitted" | "track" | "status" | "login" | "rules";
 type AdminSection = "Dashboard" | "Kalender" | "Reservasi" | "Ruang" | "Pemohon" | "Pengaturan";
 
-const initialRooms: Room[] = [
-  { id: "aula-besar", name: "Aula Besar", capacity: 200, location: "Lantai dasar, di samping dapur", image: "room-aula-besar.png", features: ["Proyektor", "AC", "200 orang"] },
-  { id: "aula-kecil-1", name: "Aula Kecil 1", capacity: 80, location: "Gedung utama, lantai 1", image: "room-aula-kecil.png", features: ["AC", "Kursi fleksibel", "80 orang"] },
-  { id: "ruang-adorasi", name: "Ruang Adorasi", capacity: 20, location: "Sayap timur, dekat kapel", image: "room-adorasi.png", features: ["Suasana hening", "20 orang"] },
-  { id: "ruang-rapat", name: "Ruang Rapat", capacity: 30, location: "Gedung pastoral, lantai 2", image: "room-aula-besar.png", features: ["Meja rapat", "30 orang"] },
-  { id: "aula-kecil-2", name: "Aula Kecil 2", capacity: 60, location: "Gedung utama, lantai 2", image: "room-aula-kecil.png", features: ["AC", "60 orang"] },
-];
-const seedRequests: Request[] = [
-  { id: "RSV-2026-021", tracking: "LCK-7QVN-M4XK-9T2R", email: "lathi.pamoeji@example.com", name: "Lathi Pamoeji", group: "Persekutuan Wanita", room: "Aula Kecil 1", date: "2026-12-12", start: "14:00", end: "16:00", attendees: 22, purpose: "Makan bersama", status: "Dalam tinjauan", submitted: "18 Nov 2026" },
-  { id: "RSV-2026-019", tracking: "LCK-5TQP-X6KA-3L2M", email: "ruth.alvarez@example.com", name: "Ruth Alvarez", group: "Persekutuan Wanita", room: "Aula Kecil 1", date: "2026-12-08", start: "09:00", end: "10:30", attendees: 32, purpose: "Latihan koor", status: "Disetujui", submitted: "17 Nov 2026" },
-  { id: "RSV-2026-018", tracking: "LCK-4BPM-6RVD-8N1K", email: "daniel.okafor@example.com", name: "Daniel Okafor", group: "Paduan Suara Gereja", room: "Aula Besar", date: "2026-12-08", start: "14:00", end: "16:00", attendees: 65, purpose: "Latihan paduan suara", status: "Disetujui", submitted: "16 Nov 2026" },
-  { id: "RSV-2026-017", tracking: "LCK-2WQK-9CXA-4M6N", email: "grace.lim@example.com", name: "Grace Lim", group: "Pelayanan Pemuda", room: "Aula Kecil 2", date: "2026-12-15", start: "15:00", end: "17:00", attendees: 42, purpose: "Pemahaman Alkitab Pemuda", status: "Dalam tinjauan", submitted: "15 Nov 2026" },
-  { id: "RSV-2026-016", tracking: "LCK-6MZB-2HTV-7P3D", email: "samuel.reyes@example.com", name: "Samuel Reyes", group: "Tim Pastoral", room: "Aula Besar", date: "2026-12-16", start: "08:00", end: "12:30", attendees: 45, purpose: "Ibadah Minggu", status: "Ditolak", submitted: "14 Nov 2026" },
-];
 const publicSteps = ["Pilih ruangan dan waktu", "Kirim permintaan", "Tunggu persetujuan", "Cek email Anda"];
 const times = ["08:00", "09:00", "10:00", "11:00", "13:00", "14:00", "15:00", "16:00", "17:00"];
 const adminNav: { label: AdminSection; icon: typeof LayoutDashboard }[] = [
@@ -108,14 +94,14 @@ function RoomTile({ room, onChoose }: { room: Room; onChoose: () => void }) {
 
 export function ChurchBookingApp() {
   const [page, setPage] = useState<Page>("home");
-  const [rooms, setRooms] = useState<Room[]>(initialRooms);
-  const [activeRoomId, setActiveRoomId] = useState(initialRooms[0].id);
+  const [rooms, setRooms] = useState<Room[]>([]);
+  const [activeRoomId, setActiveRoomId] = useState("");
   const [roomSearch, setRoomSearch] = useState("");
   const [roomCapacityFilter, setRoomCapacityFilter] = useState("Semua");
   const [date, setDate] = useState("2026-12-12");
   const [month, setMonth] = useState(11);
   const [slot, setSlot] = useState("14:00");
-  const [requests, setRequests] = useState<Request[]>(seedRequests);
+  const [requests, setRequests] = useState<Request[]>([]);
   const [selected, setSelected] = useState<Request | null>(null);
   const [trackCode, setTrackCode] = useState("");
   const [trackEmail, setTrackEmail] = useState("");
@@ -134,7 +120,7 @@ export function ChurchBookingApp() {
   const [toast, setToast] = useState("");
   const [settings, setSettings] = useState({ church: "Gereja Paroki St. Yohanes Rasul Pringwulung", email: "office@st-yohanes.example", address: "Jl. Empu Panuluh No.377A, Pringwulung, Condongcatur, Sleman, Yogyakarta 55283", hours: "Senin – Jumat, 09.00–16.00", phone: "+62 274 555 0142" });
 
-  const activeRoom = rooms.find(room => room.id === activeRoomId) ?? rooms[0];
+  const activeRoom = rooms.find(room => room.id === activeRoomId) ?? null;
   const filteredRequests = useMemo(() => requests.filter(request =>
     (adminFilter === "Semua" || request.status === adminFilter) &&
     `${request.id} ${request.name} ${request.room} ${request.purpose} ${request.email}`.toLowerCase().includes(adminSearch.toLowerCase())
@@ -142,6 +128,11 @@ export function ChurchBookingApp() {
 
   useEffect(() => {
     try {
+      if (localStorage.getItem("church-demo-data-cleared-v1") !== "true") {
+        localStorage.removeItem("church-requests");
+        localStorage.removeItem("church-rooms");
+        localStorage.setItem("church-demo-data-cleared-v1", "true");
+      }
       const storedRequests = localStorage.getItem("church-requests");
       const storedSettings = localStorage.getItem("church-settings");
       const storedRooms = localStorage.getItem("church-rooms");
@@ -149,9 +140,9 @@ export function ChurchBookingApp() {
       if (storedSettings) setSettings(current => ({ ...current, ...JSON.parse(storedSettings) as Partial<typeof current> }));
       if (storedRooms) {
         const parsedRooms = JSON.parse(storedRooms) as Room[];
-        if (Array.isArray(parsedRooms) && parsedRooms.length) setRooms(parsedRooms);
+        if (Array.isArray(parsedRooms)) setRooms(parsedRooms);
       }
-    } catch { /* Ignore invalid preview data and continue with the seed records. */ }
+    } catch { /* Ignore invalid browser preview data. */ }
   }, []);
   useEffect(() => { if (toast) { const timer = window.setTimeout(() => setToast(""), 2600); return () => window.clearTimeout(timer); } }, [toast]);
 
@@ -160,7 +151,7 @@ export function ChurchBookingApp() {
   function persistRequests(next: Request[]) { setRequests(next); localStorage.setItem("church-requests", JSON.stringify(next)); }
   function addRequest(request: Request) { const next = [request, ...requests]; persistRequests(next); setSelected(request); setPage("submitted"); setAdmin(false); }
   function uniqueCode() { return `LCK-${Array.from({ length: 3 }, () => Math.random().toString(36).slice(2, 6).toUpperCase()).join("-")}`; }
-  function newId() { return `RSV-2026-${String(22 + requests.length).padStart(3, "0")}`; }
+  function newId() { return `RSV-${new Date().getFullYear()}-${String(requests.length + 1).padStart(3, "0")}`; }
   function makeDecision(status: Request["status"]) {
     if (!selected) return;
     const note = (document.getElementById("decision-note") as HTMLTextAreaElement | null)?.value ?? "";
@@ -176,12 +167,13 @@ export function ChurchBookingApp() {
   }
   function submitBooking(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const data = new FormData(e.currentTarget); const attendees = Number(data.get("attendees"));
+    if (!activeRoom) { setBookingError("Belum ada ruangan yang tersedia untuk dipesan."); return; }
     if (attendees > activeRoom.capacity) { setBookingError(`Jumlah peserta melebihi kapasitas ${activeRoom.capacity} orang. Kurangi jumlah peserta atau pilih ruangan lain.`); return; }
     addRequest({ id: newId(), tracking: uniqueCode(), name: String(data.get("name")), email: String(data.get("email")), phone: String(data.get("phone")), group: String(data.get("group") || "Tamu"), purpose: String(data.get("purpose")), attendees, room: activeRoom.name, date, start: slot, end: `${String(Number(slot.slice(0, 2)) + 2).padStart(2, "0")}:00`, status: "Dalam tinjauan", submitted: "Hari ini" });
   }
   function submitRoom(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const data = new FormData(e.currentTarget);
-    const edited: Room = { id: draftRoom?.id ?? `room-${Date.now()}`, name: String(data.get("name")), capacity: Number(data.get("capacity")), location: String(data.get("location")), image: roomImageUpload ?? draftRoom?.image ?? "room-aula-besar.png", features: String(data.get("features")).split(",").map(value => value.trim()).filter(Boolean) };
+    const edited: Room = { id: draftRoom?.id ?? `room-${Date.now()}`, name: String(data.get("name")), capacity: Number(data.get("capacity")), location: String(data.get("location")), image: roomImageUpload ?? draftRoom?.image ?? "church-entrance.png", features: String(data.get("features")).split(",").map(value => value.trim()).filter(Boolean) };
     const next = draftRoom ? rooms.map(room => room.id === edited.id ? edited : room) : [...rooms, edited];
     try { localStorage.setItem("church-rooms", JSON.stringify(next)); }
     catch { setToast("Penyimpanan browser penuh. Coba gunakan foto dengan ukuran lebih kecil."); return; }
@@ -207,7 +199,9 @@ export function ChurchBookingApp() {
     } catch { setRoomImageError("Foto tidak dapat dibaca. Coba pilih file gambar lain."); input.value = ""; }
   }
   function submitAdminBooking(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault(); const data = new FormData(e.currentTarget); const room = String(data.get("room"));
+    e.preventDefault();
+    if (!rooms.length) { setToast("Tambahkan ruangan sebelum membuat reservasi."); return; }
+    const data = new FormData(e.currentTarget); const room = String(data.get("room"));
     const request: Request = { id: newId(), tracking: uniqueCode(), name: String(data.get("name")), email: String(data.get("email")), group: "Reservasi kantor", purpose: String(data.get("purpose")), attendees: 1, room, date: String(data.get("date")), start: String(data.get("start")), end: String(data.get("end")), status: "Disetujui", submitted: "Hari ini" };
     persistRequests([request, ...requests]); setDialog(null); setToast("Reservasi baru berhasil dibuat.");
   }
@@ -244,10 +238,12 @@ export function ChurchBookingApp() {
         <div className="hero-image-wrap"><Image src="/assets/hero.png" alt="Gereja Paroki St. Yohanes Rasul" fill priority sizes="(max-width: 700px) 100vw, 48vw" className="hero-photo" /></div>
       </section>
       <div className="public-content home-sections">
+        {rooms.length > 0 && (
         <section className="rooms-section">
           <div className="section-title rooms-section-title"><div><p className="eyebrow">Pilih ruang</p><h2>Ruang untuk setiap kegiatan</h2><p className="section-description">Temukan tempat yang sesuai dengan kebutuhan acara dan jumlah peserta Anda.</p></div><Button variant="outline" onClick={() => navigate("rooms")}>Semua ruangan <ArrowRight /></Button></div>
           <div className="room-grid">{rooms.map(room => <RoomTile room={room} key={room.id} onChoose={() => { setActiveRoomId(room.id); navigate("room"); }} />)}</div>
         </section>
+        )}
         <section className="process-section">
           <div className="process-heading"><p className="eyebrow">Mudah dan praktis</p><h2>Reservasi dalam empat langkah</h2><p className="section-description">Ajukan permintaan tanpa membuat akun. Kami akan memberi kabar setelah jadwal ditinjau.</p></div>
           <div className="step-grid">{publicSteps.map((step, index) => <div className="step-item" key={step}><span className="step-number">0{index + 1}</span><b>{step}</b><p>{["Pilih tanggal, lalu lihat jam yang tersedia.", "Isi detail acara dan kontak Anda. Tidak perlu akun.", "Kantor gereja akan memeriksa permintaan Anda.", "Buka tautan di email untuk melihat status permintaan."][index]}</p></div>)}</div>
@@ -279,11 +275,12 @@ export function ChurchBookingApp() {
         {visibleRooms.length ? <div className="room-catalog-grid">{visibleRooms.map((room, index) => <button type="button" className="room-catalog-card" key={room.id} onClick={() => { setActiveRoomId(room.id); setPage("room"); window.scrollTo({ top: 0, behavior: "smooth" }); }} aria-label={`Lihat detail ${room.name}`}>
           <span className="room-catalog-photo"><Image src={roomImage(room)} alt="" fill sizes="(max-width: 700px) 100vw, (max-width: 1050px) 50vw, 33vw" unoptimized={room.image.startsWith("data:")} /><span className="room-catalog-number">Ruang {String(index + 1).padStart(2, "0")}</span><span className="room-capacity-pill"><Users /> {room.capacity} orang</span></span>
           <span className="room-catalog-content"><span className="room-catalog-name">{room.name}<ArrowUpRight /></span><span className="room-catalog-location"><MapPin /> {room.location}</span><span className="room-catalog-features">{room.features.filter(feature => !/^\d+\s*orang$/i.test(feature)).slice(0, 3).map(feature => <span key={feature}>{feature}</span>)}</span><span className="room-catalog-cta">Lihat detail ruang <ArrowRight /></span></span>
-        </button>)}</div> : <div className="room-catalog-empty"><span><Search /></span><h3>Ruangan tidak ditemukan</h3><p>Coba kata kunci atau filter kapasitas yang berbeda.</p><Button variant="outline" onClick={() => { setRoomSearch(""); setRoomCapacityFilter("Semua"); }}>Hapus filter</Button></div>}
+        </button>)}</div> : <div className="room-catalog-empty">{rooms.length === 0 ? <><span><DoorOpen /></span><h3>Belum ada ruangan tersedia</h3><p>Informasi ruangan akan ditampilkan setelah admin menambahkannya.</p></> : <><span><Search /></span><h3>Ruangan tidak ditemukan</h3><p>Coba kata kunci atau filter kapasitas yang berbeda.</p><Button variant="outline" onClick={() => { setRoomSearch(""); setRoomCapacityFilter("Semua"); }}>Hapus filter</Button></>}</div>}
       </section>
     </div>;
   }
   function roomPage() {
+    if (!activeRoom) return <div className="page-wrap"><PageHeading title="Belum ada ruangan" description="Belum ada data ruangan yang dapat dipilih." /><Button variant="outline" onClick={() => setPage("rooms")}>Kembali</Button></div>;
     return <div className="page-wrap room-detail-page">
       <button className="room-explorer-breadcrumb" onClick={() => navigate("rooms")}><ArrowLeft /> Semua ruangan <span>/</span> <b>{activeRoom.name}</b></button>
       <section className="room-detail-hero">
@@ -305,35 +302,59 @@ export function ChurchBookingApp() {
     </div>;
   }
   function schedulePage() {
+    if (!activeRoom) return <div className="page-wrap"><PageHeading title="Belum ada ruangan" description="Tambahkan ruangan sebelum memilih jadwal." /><Button variant="outline" onClick={() => setPage("rooms")}>Kembali</Button></div>;
     return <div className="page-wrap"><PageHeading eyebrow="Langkah 1 dari 2" title="Pilih tanggal dan waktu" description={`Pilih tanggal acara untuk melihat slot yang tersedia di ${activeRoom.name}.`} /><div className="progress-track"><i /><i /><i /></div><div className="schedule-layout">{renderCalendar()}<Card><CardHeader><CardTitle>Jam tersedia</CardTitle><CardDescription>{formatDate(date)}</CardDescription></CardHeader><CardContent className="time-list">{times.map(time => { const busy = ["11:00", "13:00"].includes(time); const end = `${String(Number(time.slice(0, 2)) + 2).padStart(2, "0")}:00`; return <button disabled={busy} key={time} className={`time-slot ${slot === time ? "selected" : ""}`} onClick={() => setSlot(time)}><span>{time} – {end}</span><small>{busy ? "Sudah dipesan" : slot === time ? "Dipilih" : "Tersedia"}</small></button>; })}</CardContent></Card></div><div className="form-actions"><Button variant="outline" onClick={() => setPage("room")}>Kembali</Button><Button onClick={() => setPage("details")}>Lanjutkan <ArrowRight /></Button></div></div>;
   }
   function detailsPage() {
+    if (!activeRoom) return <div className="page-wrap"><PageHeading title="Belum ada ruangan" description="Tambahkan ruangan sebelum mengirim reservasi." /><Button variant="outline" onClick={() => setPage("rooms")}>Kembali</Button></div>;
     return <div className="page-wrap"><PageHeading eyebrow="Langkah 2 dari 2" title="Detail acara" description="Ceritakan tentang acara Anda dan bagaimana kantor gereja dapat menghubungi Anda." /><div className="progress-track"><i /><i /><i /></div><div className="form-detail-layout"><Card><CardHeader><CardTitle>Informasi pemohon</CardTitle><CardDescription>Kolom bertanda * wajib diisi.</CardDescription></CardHeader><CardContent><form className="form-grid" onSubmit={submitBooking}><div className="field"><Label htmlFor="name">Nama lengkap *</Label><Input id="name" name="name" required placeholder="Nama pemohon" /></div><div className="field"><Label htmlFor="email">Email *</Label><Input id="email" name="email" type="email" required placeholder="nama@email.com" /></div><div className="field"><Label htmlFor="phone">Nomor telepon *</Label><Input id="phone" name="phone" required placeholder="08xx xxxx xxxx" /></div><div className="field"><Label htmlFor="group">Komunitas / kelompok</Label><Input id="group" name="group" placeholder="Contoh: Paduan Suara Gereja" /></div><div className="field full"><Label htmlFor="purpose">Nama kegiatan *</Label><Input id="purpose" name="purpose" required placeholder="Contoh: Latihan paduan suara" /></div><div className="field"><Label htmlFor="attendees">Perkiraan peserta *</Label><Input id="attendees" name="attendees" type="number" min="1" max={activeRoom.capacity} required placeholder="Jumlah peserta" /><small>Kapasitas maksimum {activeRoom.capacity} orang</small></div><div className="field"><Label htmlFor="equipment">Peralatan tambahan</Label><Select name="equipment" defaultValue="Tidak ada"><SelectTrigger id="equipment"><SelectValue /></SelectTrigger><SelectContent><SelectItem value="Tidak ada">Tidak ada</SelectItem><SelectItem value="Proyektor">Proyektor</SelectItem><SelectItem value="Susunan kursi khusus">Susunan kursi khusus</SelectItem><SelectItem value="Peralatan audio">Peralatan audio</SelectItem></SelectContent></Select></div><div className="field full"><Label htmlFor="notes">Catatan untuk petugas</Label><Textarea id="notes" name="notes" rows={3} placeholder="Kebutuhan akses atau persiapan lain (opsional)" /></div><label className="consent full"><Checkbox required name="agree" /><span>Saya menyetujui tata tertib penggunaan ruangan dan memahami ruangan belum dipesan sampai permintaan disetujui.</span></label>{bookingError && <p className="inline-error full">{bookingError}</p>}<div className="form-actions full"><Button type="button" variant="outline" onClick={() => setPage("schedule")}>Kembali ke jadwal</Button><Button type="submit">Kirim permintaan <ArrowRight /></Button></div></form></CardContent></Card><Card><CardHeader><CardTitle>Ringkasan permintaan</CardTitle></CardHeader><CardContent><Image className="summary-photo" src={roomImage(activeRoom)} alt={activeRoom.name} width={500} height={150} unoptimized={activeRoom.image.startsWith("data:")} /><div className="summary-list"><div><span>Ruangan</span><b>{activeRoom.name}</b></div><div><span>Tanggal</span><b>{formatDate(date, { weekday: "short", day: "numeric", month: "short", year: "numeric" })}</b></div><div><span>Waktu</span><b>{slot} – {String(Number(slot.slice(0, 2)) + 2).padStart(2, "0")}:00</b></div><div><span>Status</span><b>Menunggu tinjauan</b></div></div><p className="muted">Kantor gereja akan menghubungi Anda lewat email setelah permintaan ditinjau.</p></CardContent></Card></div></div>;
   }
   function submittedPage() {
     return <div className="page-wrap narrow-wrap"><Card className="submitted-card"><span className="success-mark"><Check /></span><p className="eyebrow">Permintaan terkirim</p><h1>Terima kasih, {selected?.name}</h1><p className="muted">Permintaan ruangan Anda sudah diterima. Ruangan belum dipesan sampai kantor gereja menyetujui permintaan.</p><div className="status-notice"><b>Status: Dalam tinjauan</b><small>Nomor referensi {selected?.id}</small></div><div className="submitted-summary"><div><span>Kode pelacakan pribadi</span><b>{selected?.tracking}</b></div><div><span>Email pemesan</span><b>{selected?.email}</b></div><div><span>Ruangan dan jadwal</span><b>{selected?.room} · {selected && formatDate(selected.date, { day: "numeric", month: "short" })} · {selected?.start}–{selected?.end}</b></div></div><div className="button-row centered"><Button onClick={() => selected && setPage("status")}>Lihat status reservasi <ArrowRight /></Button><Button variant="outline" onClick={() => { if (selected) navigator.clipboard?.writeText(selected.tracking); setToast("Kode pelacakan disalin."); }}><Copy /> Salin kode pelacakan</Button></div><p className="muted">Anda dapat melacak permintaan kapan saja dengan kode ini dan email pemesan.</p></Card></div>;
   }
   function trackPage() {
-    return <div className="page-wrap"><PageHeading title="Lacak reservasi" description="Masukkan kode pelacakan dan email pemesan untuk melihat status reservasi langsung di sini, tanpa masuk atau membuka email." /><div className="track-layout"><Card><CardHeader><CardTitle>Cari reservasi Anda</CardTitle><CardDescription>Gunakan kode yang tampil setelah permintaan dikirim.</CardDescription></CardHeader><CardContent><form onSubmit={lookup} className="stack-form">{trackError && <div className="form-alert">{trackError}</div>}<div className="field"><Label htmlFor="tracking-code">Kode pelacakan</Label><Input id="tracking-code" value={trackCode} onChange={e => setTrackCode(e.target.value)} placeholder="Contoh: LCK-7QVN-M4XK-9T2R" required /></div><div className="field"><Label htmlFor="tracking-email">Email pemesan</Label><Input id="tracking-email" type="email" value={trackEmail} onChange={e => setTrackEmail(e.target.value)} placeholder="Masukkan email yang digunakan saat mengajukan" required /></div><Button type="submit">Lihat status reservasi</Button><p className="helper-text">Gunakan kode pelacakan yang tampil setelah permintaan dikirim, bukan nomor referensi reservasi.</p><details className="preview-credentials"><summary>Contoh data untuk mencoba</summary><span>Kode: LCK-7QVN-M4XK-9T2R</span><span>Email: lathi.pamoeji@example.com</span></details></form></CardContent></Card><Card><CardHeader><CardTitle>Butuh bantuan?</CardTitle></CardHeader><CardContent><div className="phone-copy"><b>{settings.phone}</b><Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(settings.phone); setToast("Nomor telepon disalin."); }}><Copy /> Salin</Button></div><Button variant="outline" className="full-width" onClick={() => window.open("https://wa.me/622745550142", "_blank", "noopener")}>Hubungi lewat WhatsApp</Button><p className="helper-text">Petugas membalas pada jam layanan.<br />Senin – Jumat, 09.00–16.00</p></CardContent></Card></div></div>;
+    return <div className="page-wrap"><PageHeading title="Lacak reservasi" description="Masukkan kode pelacakan dan email pemesan untuk melihat status reservasi langsung di sini, tanpa masuk atau membuka email." /><div className="track-layout"><Card><CardHeader><CardTitle>Cari reservasi Anda</CardTitle><CardDescription>Gunakan kode yang tampil setelah permintaan dikirim.</CardDescription></CardHeader><CardContent><form onSubmit={lookup} className="stack-form">{trackError && <div className="form-alert">{trackError}</div>}<div className="field"><Label htmlFor="tracking-code">Kode pelacakan</Label><Input id="tracking-code" value={trackCode} onChange={e => setTrackCode(e.target.value)} placeholder="Masukkan kode pelacakan" required /></div><div className="field"><Label htmlFor="tracking-email">Email pemesan</Label><Input id="tracking-email" type="email" value={trackEmail} onChange={e => setTrackEmail(e.target.value)} placeholder="Masukkan email yang digunakan saat mengajukan" required /></div><Button type="submit">Lihat status reservasi</Button><p className="helper-text">Gunakan kode pelacakan yang tampil setelah permintaan dikirim, bukan nomor referensi reservasi.</p></form></CardContent></Card><Card><CardHeader><CardTitle>Butuh bantuan?</CardTitle></CardHeader><CardContent><div className="phone-copy"><b>{settings.phone}</b><Button size="sm" variant="outline" onClick={() => { navigator.clipboard?.writeText(settings.phone); setToast("Nomor telepon disalin."); }}><Copy /> Salin</Button></div><Button variant="outline" className="full-width" onClick={() => window.open("https://wa.me/622745550142", "_blank", "noopener")}>Hubungi lewat WhatsApp</Button><p className="helper-text">Petugas membalas pada jam layanan.<br />Senin – Jumat, 09.00–16.00</p></CardContent></Card></div></div>;
   }
   function statusPage() {
     if (!selected) return <div className="page-wrap"><PageHeading title="Status reservasi" description="Cari kode pelacakan dan email pemesan untuk melihat permintaan." /><Button onClick={() => setPage("track")}>Lacak reservasi</Button></div>;
-    const room = rooms.find(item => item.name === selected.room) ?? rooms[0];
+    const room = rooms.find(item => item.name === selected.room) ?? { id: "", name: selected.room, capacity: 0, location: "Informasi ruangan tidak tersedia.", image: "church-entrance.png", features: [] };
     return <div className="page-wrap status-wrap"><PageHeading title="Status reservasi" description="Ringkasan permintaan ruangan dan status terkininya." /><p className="reference-line">Nomor referensi <b>{selected.id}</b></p><Card className="status-card"><div className={`status-heading ${selected.status === "Disetujui" ? "approved" : selected.status === "Ditolak" ? "rejected" : ""}`}><b>{selected.status === "Disetujui" ? "Permintaan disetujui" : selected.status === "Ditolak" ? "Permintaan belum dapat disetujui" : "Permintaan sedang dalam tinjauan"}</b><span>Dikirim {selected.submitted}</span></div><CardContent className="status-content"><div><h2>{selected.room}</h2><p className="muted"><MapPin /> {room.location}</p><Separator /><div className="summary-list"><div><span>Tanggal</span><b>{formatDate(selected.date)}</b></div><div><span>Waktu</span><b>{selected.start} – {selected.end}</b></div><div><span>Peserta</span><b>{selected.attendees} orang</b></div></div></div><Image src={roomImage(room)} alt={selected.room} width={232} height={150} className="status-photo" unoptimized={room.image.startsWith("data:")} /></CardContent></Card><Card className="next-card"><CardHeader><CardTitle>{selected.status === "Disetujui" ? "Petunjuk kedatangan" : selected.status === "Ditolak" ? "Pilihan selanjutnya" : "Apa selanjutnya?"}</CardTitle></CardHeader><CardContent><p>{selected.status === "Disetujui" ? "Silakan hubungi petugas kantor gereja untuk mengambil kunci dan membuka ruangan sebelum acara dimulai." : selected.status === "Ditolak" ? "Jadwal yang diminta tidak tersedia. Anda dapat memilih waktu lain atau menghubungi kantor gereja." : "Kantor gereja akan meninjau permintaan dalam 1 hari kerja. Ruangan belum dipesan sampai permintaan disetujui."}</p><p className="muted">Untuk memeriksa pembaruan nanti, lacak kembali dengan kode pelacakan dan email pemesan.</p></CardContent></Card><Button variant="outline" onClick={() => setPage("track")}>Lacak reservasi lain</Button></div>;
   }
   function loginPage() {
-    return <div className="page-wrap login-wrap"><PageHeading eyebrow="Portal petugas" title="Masuk staf" description="Kelola permintaan, jadwal ruangan, dan informasi gereja." /><Card><CardHeader><CardTitle>Akses kantor gereja</CardTitle><CardDescription>Mode preview — gunakan tombol masuk untuk mencoba panel admin.</CardDescription></CardHeader><CardContent><form className="stack-form" onSubmit={e => { e.preventDefault(); showAdmin(); }}><div className="field"><Label htmlFor="staff-email">Email</Label><Input id="staff-email" type="email" defaultValue="admin@st-yohanes.example" required /></div><div className="field"><Label htmlFor="staff-password">Kata sandi</Label><Input id="staff-password" type="password" defaultValue="demo1234" required /></div><Button type="submit" className="full-width">Masuk ke dashboard</Button></form></CardContent></Card></div>;
+    return <div className="page-wrap login-wrap"><PageHeading eyebrow="Portal petugas" title="Masuk staf" description="Kelola permintaan, jadwal ruangan, dan informasi gereja." /><Card><CardHeader><CardTitle>Akses kantor gereja</CardTitle><CardDescription>Masukkan kredensial admin untuk membuka panel administrasi.</CardDescription></CardHeader><CardContent><form className="stack-form" onSubmit={e => { e.preventDefault(); showAdmin(); }}><div className="field"><Label htmlFor="staff-email">Email</Label><Input id="staff-email" type="email"  required /></div><div className="field"><Label htmlFor="staff-password">Kata sandi</Label><Input id="staff-password" type="password"  required /></div><Button type="submit" className="full-width">Masuk ke dashboard</Button></form></CardContent></Card></div>;
   }
 
   function dashboardView() {
     const pending = requests.filter(request => request.status === "Dalam tinjauan").length;
+    const monthKey = new Date().toISOString().slice(0, 7);
+    const approvedThisMonth = requests.filter(request => request.status === "Disetujui" && request.date.startsWith(monthKey)).length;
+    const todayRequests = requests.filter(request => request.date === date);
+    const times = ["09:00", "11:00", "13:00", "15:00", "17:00"];
     const kpis = [
       { label: "Total ruang", value: rooms.length, hint: "Fasilitas gereja", icon: DoorOpen },
-      { label: "Reservasi bulan ini", value: requests.length + 29, hint: "Semua permintaan", icon: CalendarDays },
+      { label: "Reservasi bulan ini", value: requests.length, hint: "Semua permintaan", icon: CalendarDays },
       { label: "Menunggu tinjauan", value: pending, hint: "Perlu ditindaklanjuti", icon: Clock3 },
-      { label: "Persetujuan bulan ini", value: 24, hint: "Jadwal disetujui", icon: Check },
+      { label: "Persetujuan bulan ini", value: approvedThisMonth, hint: "Jadwal disetujui", icon: Check },
     ];
-    return <><div className="kpi-grid">{kpis.map(({ label, value, hint, icon: Icon }, index) => <Card className={`kpi-card kpi-card-${index + 1}`} key={label}><CardContent className="kpi"><span className="kpi-icon"><Icon /></span><div className="kpi-copy"><small>{label}</small><b>{value}</b><span>{hint}</span></div><span className="kpi-accent" aria-hidden="true" /></CardContent></Card>)}</div><div className="admin-grid"><Card className="admin-panel"><CardHeader><CardTitle>Ketersediaan ruang</CardTitle><CardDescription>5 reservasi hari ini · Kamis, 19 November</CardDescription></CardHeader><CardContent><div className="table-scroll"><Table><TableHeader><TableRow><TableHead>Ruangan</TableHead>{["09:00", "11:00", "13:00", "15:00", "17:00"].map(time => <TableHead key={time}>{time}</TableHead>)}</TableRow></TableHeader><TableBody>{rooms.map((room, i) => <TableRow key={room.id}><TableCell><b>{room.name}</b><small className="cell-muted">{room.capacity} orang</small></TableCell><TableCell>{i === 1 && <Badge>Persekutuan</Badge>}</TableCell><TableCell>{i === 2 && <Badge>Doa staf</Badge>}</TableCell><TableCell>{i === 0 && <Badge>Latihan koor</Badge>}</TableCell><TableCell>{i === 3 && <Badge className="status-badge pending">Pemahaman</Badge>}</TableCell><TableCell>{i === 4 && <Badge className="status-badge pending">Rapat guru</Badge>}</TableCell></TableRow>)}</TableBody></Table></div><div className="legend"><Badge>Disetujui</Badge><Badge className="status-badge pending">Menunggu</Badge><Button variant="link" onClick={() => setAdminSection("Kalender")}>Buka kalender <ArrowRight /></Button></div></CardContent></Card><Card className="admin-panel"><CardHeader><CardTitle>Mendatang</CardTitle><CardDescription>Reservasi berikutnya</CardDescription></CardHeader><CardContent className="upcoming-list">{requests.slice(0, 5).map(request => <button className="upcoming-item" key={request.id} onClick={() => { setSelected(request); setDialog("review"); }}><b>{formatDate(request.date, { weekday: "short", day: "2-digit", month: "short" })}</b><span>{request.purpose}<small>{request.room}</small></span><StatusBadge status={request.status} /></button>)}<Button variant="link" onClick={() => setAdminSection("Reservasi")}>Lihat semua reservasi <ArrowRight /></Button></CardContent></Card><Card className="admin-panel wide-panel"><CardHeader><CardTitle>Reservasi terbaru</CardTitle><CardDescription>Ditambahkan dalam 3 hari terakhir</CardDescription></CardHeader><CardContent>{requestTable(requests.slice(0, 4), true)}</CardContent></Card></div></>;
+    return <>
+      <div className="kpi-grid">{kpis.map(({ label, value, hint, icon: Icon }, index) => <Card className={`kpi-card kpi-card-${index + 1}`} key={label}><CardContent className="kpi"><span className="kpi-icon"><Icon /></span><div className="kpi-copy"><small>{label}</small><b>{value}</b><span>{hint}</span></div><span className="kpi-accent" aria-hidden="true" /></CardContent></Card>)}</div>
+      <div className="admin-grid">
+        <Card className="admin-panel">
+          <CardHeader><CardTitle>Ketersediaan ruang</CardTitle><CardDescription>{todayRequests.length} reservasi · {formatDate(date, { weekday: "long", day: "numeric", month: "long" })}</CardDescription></CardHeader>
+          <CardContent>
+            <div className="table-scroll"><Table><TableHeader><TableRow><TableHead>Ruangan</TableHead>{times.map(time => <TableHead key={time}>{time}</TableHead>)}</TableRow></TableHeader>
+              <TableBody>{rooms.length ? rooms.map(room => <TableRow key={room.id}><TableCell><b>{room.name}</b><small className="cell-muted">{room.capacity} orang</small></TableCell>{times.map(time => { const request = todayRequests.find(item => item.room === room.name && item.start === time); return <TableCell key={time}>{request && <Badge className={request.status === "Dalam tinjauan" ? "status-badge pending" : ""}>{request.purpose}</Badge>}</TableCell>; })}</TableRow>) : <TableRow><TableCell colSpan={times.length + 1} className="empty-cell">Belum ada ruangan.</TableCell></TableRow>}</TableBody>
+            </Table></div>
+            <div className="legend"><Badge>Disetujui</Badge><Badge className="status-badge pending">Menunggu</Badge><Button variant="link" onClick={() => setAdminSection("Kalender")}>Buka kalender <ArrowRight /></Button></div>
+          </CardContent>
+        </Card>
+        <Card className="admin-panel">
+          <CardHeader><CardTitle>Mendatang</CardTitle><CardDescription>Reservasi berikutnya</CardDescription></CardHeader>
+          <CardContent className="upcoming-list">{requests.length ? requests.slice(0, 5).map(request => <button className="upcoming-item" key={request.id} onClick={() => { setSelected(request); setDialog("review"); }}><b>{formatDate(request.date, { weekday: "short", day: "2-digit", month: "short" })}</b><span>{request.purpose}<small>{request.room}</small></span><StatusBadge status={request.status} /></button>) : <p className="empty-cell">Belum ada reservasi mendatang.</p>}<Button variant="link" onClick={() => setAdminSection("Reservasi")}>Lihat semua reservasi <ArrowRight /></Button></CardContent>
+        </Card>
+        <Card className="admin-panel wide-panel"><CardHeader><CardTitle>Reservasi terbaru</CardTitle><CardDescription>Ditambahkan dalam 3 hari terakhir</CardDescription></CardHeader><CardContent>{requestTable(requests.slice(0, 4), true)}</CardContent></Card>
+      </div>
+    </>;
   }
   function adminCalendar() {
     const label = new Intl.DateTimeFormat("id-ID", { month: "long", year: "numeric" }).format(new Date(2026, month, 1));
@@ -365,7 +386,10 @@ export function ChurchBookingApp() {
     return <Card className="admin-panel"><CardHeader className="reservation-tools"><div><CardTitle>Daftar reservasi</CardTitle><CardDescription>Cari, saring, dan tinjau permintaan reservasi.</CardDescription></div></CardHeader><CardContent><div className="filter-row"><div className="search-wrap"><Search className="size-4" aria-hidden="true" /><Input value={adminSearch} onChange={event => setAdminSearch(event.target.value)} placeholder="Cari nama, ruang, atau kode reservasi" /></div><Tabs value={adminFilter} onValueChange={setAdminFilter}><TabsList className="reservation-tabs">{["Semua", "Dalam tinjauan", "Disetujui", "Ditolak"].map(filter => <TabsTrigger className="reservation-tab-trigger" value={filter} key={filter}>{filter}</TabsTrigger>)}</TabsList><TabsContent value={adminFilter}>{requestTable(filteredRequests)}</TabsContent></Tabs></div></CardContent></Card>;
   }
   function roomsView() {
-    return <><div className="admin-page-tools"><div><h2>Ruangan gereja</h2><p className="muted">Kapasitas, lokasi, dan informasi akses</p></div><Button onClick={() => { setDraftRoom(null); setRoomImageUpload(null); setRoomImageError(""); setDialog("room"); }}><Plus /> Tambah ruangan</Button></div><div className="admin-room-grid">{rooms.map(room => <Card key={room.id} className="admin-room-card"><Image src={roomImage(room)} alt={room.name} width={430} height={160} unoptimized={room.image.startsWith("data:")} /><CardHeader><CardTitle>{room.name}</CardTitle><CardDescription>{room.capacity} orang · {room.location}</CardDescription></CardHeader><CardContent><div className="chip-row">{room.features.map(feature => <Badge key={feature} variant="secondary">{feature}</Badge>)}</div><Button variant="outline" size="sm" onClick={() => { setDraftRoom(room); setRoomImageUpload(null); setRoomImageError(""); setDialog("room"); }}>Edit ruangan</Button></CardContent></Card>)}</div></>;
+    return <>
+      <div className="admin-page-tools"><div><h2>Ruangan gereja</h2><p className="muted">Kapasitas, lokasi, dan informasi akses</p></div><Button onClick={() => { setDraftRoom(null); setRoomImageUpload(null); setRoomImageError(""); setDialog("room"); }}><Plus /> Tambah ruangan</Button></div>
+      {rooms.length ? <div className="admin-room-grid">{rooms.map(room => <Card key={room.id} className="admin-room-card"><Image src={roomImage(room)} alt={room.name} width={430} height={160} unoptimized={room.image.startsWith("data:")} /><CardHeader><CardTitle>{room.name}</CardTitle><CardDescription>{room.capacity} orang · {room.location}</CardDescription></CardHeader><CardContent><div className="chip-row">{room.features.map(feature => <Badge key={feature} variant="secondary">{feature}</Badge>)}</div><Button variant="outline" size="sm" onClick={() => { setDraftRoom(room); setRoomImageUpload(null); setRoomImageError(""); setDialog("room"); }}>Edit ruangan</Button></CardContent></Card>)}</div> : <div className="room-catalog-empty"><span><DoorOpen /></span><h3>Belum ada ruangan</h3><p>Tambahkan data ruangan untuk menampilkannya di halaman publik.</p></div>}
+    </>;
   }
   function peopleView() {
     const people = [...new Map(requests.map(request => [request.email, request])).values()];
@@ -379,16 +403,16 @@ export function ChurchBookingApp() {
   }
 
   const selectedRoom = rooms.find(room => room.id === draftRoom?.id) ?? null;
-  const roomImagePreview = roomImageUpload ?? (draftRoom ? roomImage(draftRoom) : "/assets/room-aula-besar.png");
+  const roomImagePreview = roomImageUpload ?? (draftRoom ? roomImage(draftRoom) : "/assets/church-entrance.png");
   return <div className="app-root">
     {!admin ? <><PublicHeader page={page} navigate={navigate} /><main className="public-main">{page === "home" ? homePage() : page === "rooms" ? roomsPage() : page === "room" ? roomPage() : page === "schedule" ? schedulePage() : page === "details" ? detailsPage() : page === "submitted" ? submittedPage() : page === "track" ? trackPage() : page === "status" ? statusPage() : page === "login" ? loginPage() : <div className="page-wrap"><PageHeading title="Tata tertib penggunaan ruangan" description="Panduan singkat untuk membantu kegiatan berjalan dengan baik." /><Card className="rules-card"><ol><li>Ajukan permintaan sekurang-kurangnya 3 hari sebelum kegiatan.</li><li>Ruangan baru dapat digunakan setelah permintaan disetujui oleh kantor gereja.</li><li>Jaga kebersihan, kerapian, dan ketenangan di area gereja.</li><li>Kembalikan meja, kursi, dan peralatan ke kondisi semula setelah digunakan.</li><li>Hubungi petugas kantor untuk akses ruangan dan pengambilan kunci.</li></ol></Card></div>}</main><PublicFooter navigate={navigate} settings={settings} /></> : <div className={`admin-shell ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
       <aside className="admin-sidebar" aria-label="Menu administrasi">
         <div className="admin-brand-row"><button className="brand-button admin-brand" onClick={() => navigate("home")} aria-label="Kembali ke situs publik"><Brand /></button><Button variant="ghost" size="icon" className="sidebar-collapse-toggle" aria-label={sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"} aria-pressed={sidebarCollapsed} title={sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"} onClick={() => setSidebarCollapsed(value => !value)}>{sidebarCollapsed ? <PanelLeftOpen /> : <PanelLeftClose />}</Button></div>
         <p className="sidebar-label">Kelola</p>
         <nav aria-label="Navigasi admin">{adminNav.map(({ label, icon: Icon }) => <Button key={label} variant="ghost" size="sm" aria-current={adminSection === label ? "page" : undefined} title={sidebarCollapsed ? label : undefined} className={`admin-link ${adminSection === label ? "active" : ""}`} onClick={() => setAdminSection(label)}><Icon /><span className="admin-link-label">{label}</span></Button>)}</nav>
-        <div className="sidebar-bottom"><span className="admin-avatar" aria-hidden="true">AR</span><span className="admin-user-copy"><b>Anna Reyes</b><small>Admin</small></span></div>
+        <div className="sidebar-bottom"><span className="admin-avatar" aria-hidden="true">AR</span><span className="admin-user-copy"><b>Admin Gereja</b><small>Administrator</small></span></div>
       </aside>
-      <main className="admin-main"><header className="admin-header"><div><p className="admin-breadcrumb">Administrasi paroki <span>/</span> {adminSection}</p><h1>{adminSection}</h1><p className="admin-header-description">{({ Dashboard: "Kamis, 19 November 2026", Kalender: "Jadwal ruangan dan kegiatan", Reservasi: "Cari dan kelola semua reservasi", Ruang: "Kelola ruang dan fasilitas gereja", Pemohon: "Riwayat permintaan dari pemohon", Pengaturan: "Informasi gereja, jam kantor, dan aturan" })[adminSection]}</p></div><div className="admin-header-actions"><Button variant="outline" onClick={() => navigate("home")} aria-label="Keluar dari admin ke situs publik"><LogOut /> Keluar</Button>{adminSection !== "Reservasi" && <Button onClick={() => setDialog("new-booking")}><Plus /> Buat reservasi</Button>}</div></header><div className="admin-content">{adminContent()}</div></main>
+      <main className="admin-main"><header className="admin-header"><div><p className="admin-breadcrumb">Administrasi paroki <span>/</span> {adminSection}</p><h1>{adminSection}</h1><p className="admin-header-description">{({ Dashboard: "Ringkasan reservasi dan ruangan", Kalender: "Jadwal ruangan dan kegiatan", Reservasi: "Cari dan kelola semua reservasi", Ruang: "Kelola ruang dan fasilitas gereja", Pemohon: "Riwayat permintaan dari pemohon", Pengaturan: "Informasi gereja, jam kantor, dan aturan" })[adminSection]}</p></div><div className="admin-header-actions"><Button variant="outline" onClick={() => navigate("home")} aria-label="Keluar dari admin ke situs publik"><LogOut /> Keluar</Button>{adminSection !== "Reservasi" && rooms.length > 0 && <Button onClick={() => setDialog("new-booking")}><Plus /> Buat reservasi</Button>}</div></header><div className="admin-content">{adminContent()}</div></main>
     </div>}
 
     <Dialog open={dialog === "review"} onOpenChange={open => !open && setDialog(null)}><DialogContent className="review-dialog"><DialogHeader><p className="eyebrow">{selected?.id}</p><DialogTitle>{selected?.name} · {selected?.purpose}</DialogTitle><DialogDescription>Detail permintaan reservasi dan keputusan kantor gereja.</DialogDescription></DialogHeader>{selected && <><div className="review-summary"><div><span>Status</span><StatusBadge status={selected.status} /></div><div><span>Ruangan</span><b>{selected.room}</b></div><div><span>Jadwal</span><b>{formatDate(selected.date)} · {selected.start}–{selected.end}</b></div><div><span>Pemohon</span><b>{selected.name} · {selected.email}</b></div><div><span>Peserta</span><b>{selected.attendees} orang</b></div></div><div className="field"><Label htmlFor="decision-note">Catatan keputusan</Label><Textarea id="decision-note" defaultValue={selected.decisionNote} placeholder="Catatan untuk pemohon" /></div></>}<DialogFooter><Button variant="destructive" onClick={() => makeDecision("Ditolak")}>Tolak</Button><Button onClick={() => makeDecision("Disetujui")}>Setujui permintaan</Button></DialogFooter></DialogContent></Dialog>
@@ -408,13 +432,13 @@ export function ChurchBookingApp() {
           <div className="room-edit-column">
             <div className="room-edit-section-heading"><span>02</span><div><h3>Foto & fasilitas</h3><p>Tambahkan gambaran ruang untuk pemohon.</p></div></div>
             <div className="field room-image-field"><Label htmlFor="room-image"><Upload /> Foto ruangan</Label><div className="room-image-preview"><Image src={roomImagePreview} alt="Pratinjau foto ruangan" width={480} height={180} unoptimized={roomImagePreview.startsWith("data:")} /></div><Input id="room-image" type="file" accept="image/jpeg,image/png,image/webp" onChange={handleRoomImageChange} aria-describedby="room-image-help" />{roomImageUpload && <Button type="button" variant="ghost" size="sm" className="room-image-reset" onClick={() => { setRoomImageUpload(null); setRoomImageError(""); }}>Gunakan foto saat ini</Button>}<small id="room-image-help" className="helper-text">JPG, PNG, atau WebP · maks. 8 MB. Foto dioptimalkan otomatis sebelum disimpan.</small>{roomImageError && <p className="inline-error" role="alert">{roomImageError}</p>}</div>
-            <div className="field"><Label htmlFor="room-features">Fasilitas, pisahkan dengan koma</Label><Input id="room-features" name="features" defaultValue={draftRoom?.features.join(", ") ?? "AC, Kursi fleksibel"} /></div>
+            <div className="field"><Label htmlFor="room-features">Fasilitas, pisahkan dengan koma</Label><Input id="room-features" name="features" defaultValue={draftRoom?.features.join(", ") ?? ""} /></div>
           </div>
         </form>
         <DialogFooter className="room-dialog-footer"><Button type="submit" form="room-form">Simpan ruangan</Button></DialogFooter>
       </DialogContent>
     </Dialog>
-    <Dialog open={dialog === "new-booking"} onOpenChange={open => !open && setDialog(null)}><DialogContent><DialogHeader><DialogTitle>Buat reservasi</DialogTitle><DialogDescription>Buat jadwal reservasi atas nama pemohon.</DialogDescription></DialogHeader><form className="form-grid" onSubmit={submitAdminBooking}><div className="field"><Label>Nama pemohon</Label><Input name="name" required /></div><div className="field"><Label>Email</Label><Input name="email" type="email" required /></div><div className="field"><Label>Ruangan</Label><Select name="room" defaultValue={rooms[0].name}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{rooms.map(room => <SelectItem value={room.name} key={room.id}>{room.name}</SelectItem>)}</SelectContent></Select></div><div className="field"><Label>Tanggal</Label><Input name="date" type="date" required defaultValue="2026-12-20" /></div><div className="field"><Label>Waktu mulai</Label><Input name="start" type="time" defaultValue="09:00" /></div><div className="field"><Label>Waktu selesai</Label><Input name="end" type="time" defaultValue="11:00" /></div><div className="field full"><Label>Kegiatan</Label><Input name="purpose" required /></div><DialogFooter className="full"><Button type="submit">Simpan reservasi</Button></DialogFooter></form></DialogContent></Dialog>
+    <Dialog open={dialog === "new-booking"} onOpenChange={open => !open && setDialog(null)}><DialogContent><DialogHeader><DialogTitle>Buat reservasi</DialogTitle><DialogDescription>Buat jadwal reservasi atas nama pemohon.</DialogDescription></DialogHeader><form className="form-grid" onSubmit={submitAdminBooking}><div className="field"><Label>Nama pemohon</Label><Input name="name" required /></div><div className="field"><Label>Email</Label><Input name="email" type="email" required /></div><div className="field"><Label>Ruangan</Label><Select name="room" defaultValue={rooms[0]?.name}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{rooms.map(room => <SelectItem value={room.name} key={room.id}>{room.name}</SelectItem>)}</SelectContent></Select></div><div className="field"><Label>Tanggal</Label><Input name="date" type="date" required defaultValue="2026-12-20" /></div><div className="field"><Label>Waktu mulai</Label><Input name="start" type="time" defaultValue="09:00" /></div><div className="field"><Label>Waktu selesai</Label><Input name="end" type="time" defaultValue="11:00" /></div><div className="field full"><Label>Kegiatan</Label><Input name="purpose" required /></div><DialogFooter className="full"><Button type="submit">Simpan reservasi</Button></DialogFooter></form></DialogContent></Dialog>
     {toast && <div role="status" className="toast-message">{toast}</div>}
   </div>;
 }
