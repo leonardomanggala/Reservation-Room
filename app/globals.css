@@ -1482,3 +1482,100 @@ body { font-size: 15px; line-height: 1.6; }
   .kpi-copy small { font-size: 10px; }
   .kpi-copy b { font-size: 22px; }
 }
+
+
+/* Reservation instructions as a connected process timeline. */
+.process-section {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.process-heading { margin: 0 0 34px; text-align: left; }
+.process-heading .section-description { margin-inline: 0; }
+.process-section .step-grid {
+  position: relative;
+  gap: 20px;
+}
+.process-section .step-item {
+  position: relative;
+  min-height: 0;
+  padding: 0 8px 0 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.process-section .step-item::after {
+  content: "";
+  position: absolute;
+  top: 21px;
+  left: 58px;
+  right: -20px;
+  border-top: 1px solid #cfdbd0;
+}
+.process-section .step-item:last-child::after { display: none; }
+.process-section .step-number {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  margin: 0 0 17px;
+  border: 1px solid #cbd9cd;
+  border-radius: 50%;
+  background: #f1f5ef;
+  color: #315d40;
+  font-size: 13px;
+}
+.process-section .step-item b,
+.process-track-link {
+  margin: 0;
+  color: #29372e;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.process-track-link {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #315d40;
+  text-align: left;
+  cursor: pointer;
+}
+.process-track-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.process-track-link svg { width: 15px; height: 15px; }
+.process-section .step-item p { margin: 7px 0 0; color: #6d7971; font-size: 13px; line-height: 1.6; }
+
+@media (max-width: 920px) {
+  .process-section .step-grid { grid-template-columns: 1fr; gap: 0; }
+  .process-section .step-item {
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    gap: 2px 16px;
+    padding: 12px 0;
+  }
+  .process-section .step-number {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+  .process-section .step-item b,
+  .process-track-link,
+  .process-section .step-item p { grid-column: 2; }
+  .process-section .step-item::after {
+    top: 56px;
+    bottom: -12px;
+    left: 20px;
+    right: auto;
+    border-top: 0;
+    border-left: 1px solid #cfdbd0;
+  }
+  .process-section .step-item:last-child::after { display: none; }
+}
