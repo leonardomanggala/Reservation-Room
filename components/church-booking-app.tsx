@@ -174,7 +174,7 @@ export function ChurchBookingApp() {
 
     let active = true;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
-      if ((event === "PASSWORD_RECOVERY" || (event === "SIGNED_IN" && window.location.hash.includes("type=invite"))) && session?.user) {
+      if ((event === "PASSWORD_RECOVERY" || ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && (window.location.hash.includes("type=invite") || new URLSearchParams(window.location.search).has("invite")))) && session?.user) {
         recoveryInProgressRef.current = true;
         setAdminUser(session.user);
         setAdmin(false);
@@ -191,7 +191,7 @@ export function ChurchBookingApp() {
         return;
       }
 
-      if (window.location.hash.includes("type=invite")) recoveryInProgressRef.current = true;
+      if (window.location.hash.includes("type=invite") || new URLSearchParams(window.location.search).has("invite")) recoveryInProgressRef.current = true;
 
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
@@ -297,6 +297,7 @@ export function ChurchBookingApp() {
       return;
     }
     setAdminUser(data.user);
+    if (new URLSearchParams(window.location.search).has("invite")) { const url = new URL(window.location.href); url.searchParams.delete("invite"); window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`); }
     setNewPassword("");
     setConfirmNewPassword("");
     recoveryInProgressRef.current = false;
