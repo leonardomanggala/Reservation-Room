@@ -390,15 +390,9 @@ export function ChurchBookingApp() {
         <div className="hero-image-wrap"><Image src="/assets/hero.png" alt="Gereja Paroki St. Yohanes Rasul" fill priority sizes="(max-width: 700px) 100vw, 48vw" className="hero-photo" /></div>
       </section>
       <div className="public-content home-sections">
-        {rooms.length > 0 && (
-        <section className="rooms-section">
-          <div className="section-title rooms-section-title"><div><p className="eyebrow">Pilih ruang</p><h2>Ruang untuk setiap kegiatan</h2><p className="section-description">Temukan tempat yang sesuai dengan kebutuhan acara dan jumlah peserta Anda.</p></div><Button variant="outline" onClick={() => navigate("rooms")}>Semua ruangan <ArrowRight /></Button></div>
-          <div className="room-grid">{rooms.map(room => <RoomTile room={room} key={room.id} onChoose={() => { setActiveRoomId(room.id); navigate("room"); }} />)}</div>
-        </section>
-        )}
-        <section className="process-section">
+<section className="process-section">
           <div className="process-heading"><p className="eyebrow">Mudah dan praktis</p><h2>Reservasi dalam empat langkah</h2><p className="section-description">Ajukan permintaan tanpa membuat akun. Kami akan memberi kabar setelah jadwal ditinjau.</p></div>
-          <div className="step-grid">{publicSteps.map((step, index) => <div className="step-item" key={step}><span className="step-number">0{index + 1}</span><b>{step}</b><p>{["Pilih tanggal, lalu lihat jam yang tersedia.", "Isi detail acara dan kontak Anda. Tidak perlu akun.", "Kantor gereja akan memeriksa permintaan Anda.", "Buka tautan di email untuk melihat status permintaan."][index]}</p></div>)}</div>
+          <div className="step-grid">{publicSteps.map((step, index) => <div className="step-item" key={step}><span className="step-number">0{index + 1}</span>{index === 3 ? <button type="button" className="process-track-link" onClick={() => navigate("track")}>Lacak reservasi <ArrowUpRight aria-hidden="true" /></button> : <b>{step}</b>}<p>{["Pilih tanggal, lalu lihat jam yang tersedia.", "Isi detail acara dan kontak Anda. Tidak perlu akun.", "Kantor gereja akan memeriksa permintaan Anda.", "Masukkan kode reservasi untuk melihat status dan perkembangan terbaru."][index]}</p></div>)}</div>
         </section>
         <section className="contact-layout">
           <div className="contact-copy"><p className="eyebrow">Sekretariat paroki</p><h2>Perlu bantuan memilih ruangan?</h2><p className="contact-intro">Hubungi kami untuk memastikan ruang dan fasilitas yang tepat untuk acara Anda.</p><dl className="contact-info"><div><dt>Alamat</dt><dd>{settings.address}</dd></div><div><dt>Jam kantor</dt><dd>Senin sampai Kamis, 09.00–16.00</dd></div><div><dt>Email & telepon</dt><dd>{settings.email}<br />{settings.phone}</dd></div></dl><a className="contact-action" href={`mailto:${settings.email}`}>Hubungi lewat email <ArrowUpRight /></a></div>
