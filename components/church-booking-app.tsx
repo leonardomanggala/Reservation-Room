@@ -22,7 +22,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { getSupabaseBrowserClient } from "@/lib/supabase";
 
-type Room = { id: string; name: string; capacity: number; location: string; image: string; features: string[] };
+type Room = { id: string; name: string; capacity: number; location: string; image: string; features: string[]; eyebrow?: string; headline?: string; summary?: string; description?: string };
 type Request = { id: string; tracking: string; email: string; name: string; group: string; room: string; date: string; start: string; end: string; attendees: number; purpose: string; status: "Dalam tinjauan" | "Disetujui" | "Ditolak" | "Dibatalkan"; submitted: string; phone?: string; decisionNote?: string };
 type Page = "home" | "rooms" | "room" | "schedule" | "details" | "submitted" | "track" | "status" | "login" | "password-recovery" | "rules";
 type AdminSection = "Dashboard" | "Kalender" | "Reservasi" | "Ruang" | "Pemohon" | "Pengaturan";
@@ -325,7 +325,7 @@ export function ChurchBookingApp() {
   }
   function submitRoom(e: FormEvent<HTMLFormElement>) {
     e.preventDefault(); const data = new FormData(e.currentTarget);
-    const edited: Room = { id: draftRoom?.id ?? `room-${Date.now()}`, name: String(data.get("name")), capacity: Number(data.get("capacity")), location: String(data.get("location")), image: roomImageUpload ?? draftRoom?.image ?? "church-entrance.png", features: String(data.get("features")).split(",").map(value => value.trim()).filter(Boolean) };
+    const edited: Room = { id: draftRoom?.id ?? `room-${Date.now()}`, name: String(data.get("name")), capacity: Number(data.get("capacity")), location: String(data.get("location")), image: roomImageUpload ?? draftRoom?.image ?? "church-entrance.png", features: String(data.get("features")).split(",").map(value => value.trim()).filter(Boolean), eyebrow: String(data.get("eyebrow") ?? "").trim(), headline: String(data.get("headline") ?? "").trim(), summary: String(data.get("summary") ?? "").trim(), description: String(data.get("description") ?? "").trim() };
     const next = draftRoom ? rooms.map(room => room.id === edited.id ? edited : room) : [...rooms, edited];
     try { localStorage.setItem("church-rooms", JSON.stringify(next)); }
     catch { setToast("Penyimpanan browser penuh. Coba gunakan foto dengan ukuran lebih kecil."); return; }
@@ -443,8 +443,8 @@ export function ChurchBookingApp() {
       </section>
       <div className="room-detail-layout">
         <Card className="room-detail-info">
-          <CardHeader><p className="eyebrow">Tentang ruangan</p><CardTitle>Ruang untuk berkegiatan dengan nyaman</CardTitle><CardDescription>Informasi dan fasilitas yang tersedia di {activeRoom.name}.</CardDescription></CardHeader>
-          <CardContent><p className="room-detail-description">Ruangan ini dapat digunakan untuk pertemuan komunitas, rapat, dan kegiatan pelayanan gereja. Silakan periksa kapasitas serta fasilitas yang tersedia agar kegiatan dapat dipersiapkan dengan baik.</p><Separator /><div className="room-detail-amenities-heading"><div><h2>Fasilitas ruangan</h2><p>Fasilitas yang dapat digunakan selama kegiatan.</p></div><span>{activeRoom.features.filter(feature => !/^\d+\s*orang$/i.test(feature)).length} tersedia</span></div><div className="room-detail-amenities">{activeRoom.features.filter(feature => !/^\d+\s*orang$/i.test(feature)).map(feature => <div className="room-detail-amenity" key={feature}><span><Check /></span><b>{feature}</b></div>)}</div></CardContent>
+          <CardHeader><p className="eyebrow">{activeRoom.eyebrow || "TENTANG RUANGAN"}</p><CardTitle>{activeRoom.headline || "Ruang untuk berkegiatan dengan nyaman"}</CardTitle><CardDescription>{activeRoom.summary || `Informasi dan fasilitas yang tersedia di ${activeRoom.name}.`}</CardDescription></CardHeader>
+          <CardContent><p className="room-detail-description">{activeRoom.description || "Ruangan ini dapat digunakan untuk pertemuan komunitas, rapat, dan kegiatan pelayanan gereja. Silakan periksa kapasitas serta fasilitas yang tersedia agar kegiatan dapat dipersiapkan dengan baik."}</p><Separator /><div className="room-detail-amenities-heading"><div><h2>Fasilitas ruangan</h2><p>Fasilitas yang dapat digunakan selama kegiatan.</p></div><span>{activeRoom.features.filter(feature => !/^\d+\s*orang$/i.test(feature)).length} tersedia</span></div><div className="room-detail-amenities">{activeRoom.features.filter(feature => !/^\d+\s*orang$/i.test(feature)).map(feature => <div className="room-detail-amenity" key={feature}><span><Check /></span><b>{feature}</b></div>)}</div></CardContent>
         </Card>
         <Card className="room-detail-booking">
           <CardHeader><span className="room-detail-availability"><i /> Dapat diajukan</span><CardTitle>Rencanakan kegiatan Anda</CardTitle><CardDescription>Pilih tanggal untuk memeriksa jadwal dan mengajukan penggunaan ruang.</CardDescription></CardHeader>
@@ -575,7 +575,7 @@ export function ChurchBookingApp() {
       <DialogContent className="room-edit-dialog">
         <DialogHeader>
           <DialogTitle>{selectedRoom ? "Edit ruangan" : "Tambah ruangan"}</DialogTitle>
-          <DialogDescription>Informasi ini digunakan pada daftar dan formulir reservasi.</DialogDescription>
+          <DialogDescription>Informasi ini digunakan pada daftar, formulir reservasi, dan halaman detail publik.</DialogDescription>
         </DialogHeader>
         <form className="room-edit-form" id="room-form" onSubmit={submitRoom}>
           <div className="room-edit-column">
@@ -583,6 +583,11 @@ export function ChurchBookingApp() {
             <div className="field"><Label htmlFor="room-name">Nama ruangan</Label><Input id="room-name" name="name" required defaultValue={draftRoom?.name} /></div>
             <div className="field"><Label htmlFor="room-capacity">Kapasitas</Label><Input id="room-capacity" name="capacity" type="number" required defaultValue={draftRoom?.capacity} /></div>
             <div className="field"><Label htmlFor="room-location">Lokasi</Label><Input id="room-location" name="location" defaultValue={draftRoom?.location} /></div>
+            <div className="room-edit-section-heading"><span>03</span><div><h3>Tentang ruangan</h3><p>Judul dan deskripsi yang tampil di halaman detail publik.</p></div></div>
+            <div className="field"><Label htmlFor="room-eyebrow">Label bagian</Label><Input id="room-eyebrow" name="eyebrow" defaultValue={draftRoom?.eyebrow ?? "TENTANG RUANGAN"} placeholder="TENTANG RUANGAN" /></div>
+            <div className="field"><Label htmlFor="room-headline">Judul utama</Label><Input id="room-headline" name="headline" defaultValue={draftRoom?.headline ?? "Ruang untuk berkegiatan dengan nyaman"} placeholder="Ruang untuk berkegiatan dengan nyaman" /></div>
+            <div className="field"><Label htmlFor="room-summary">Kalimat ringkas</Label><Input id="room-summary" name="summary" defaultValue={draftRoom?.summary ?? ""} placeholder="Informasi dan fasilitas yang tersedia di ruangan ini." /></div>
+            <div className="field"><Label htmlFor="room-description">Deskripsi lengkap</Label><Textarea id="room-description" name="description" rows={4} defaultValue={draftRoom?.description ?? ""} placeholder="Jelaskan penggunaan, suasana, dan hal penting yang perlu diketahui pemohon." /><small className="helper-text">Tampil di bagian Tentang ruangan pada halaman publik.</small></div>
           </div>
           <div className="room-edit-column">
             <div className="room-edit-section-heading"><span>02</span><div><h3>Foto & fasilitas</h3><p>Tambahkan gambaran ruang untuk pemohon.</p></div></div>
